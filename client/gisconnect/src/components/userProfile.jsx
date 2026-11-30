@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from 'react-router-dom';
 import axios from "axios";
@@ -167,7 +168,7 @@ export default function UserProfile() {
   const ciudadFiscal = billing?.ciudadFiscal || billing?.billingCity || "";
   const estadoFiscal = billing?.estadoFiscal || billing?.billingState || "";
 
-  const clienteDesde = "";
+  const clienteDesde = userDoc?.createdAt && !Number.isNaN(Date.parse(userDoc.createdAt)) ? new Date(userDoc.createdAt).toLocaleDateString("es-MX", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Mexico_City" }) : "";
 
   return (
     <body className="app-shell body-BG-Gradient">
@@ -299,12 +300,22 @@ export default function UserProfile() {
     </body>
   );
 }
-// // hey chatgpt, in userProfile.jsx the user can see some of his address preferences, but not all of them and neither can he edit or delete undesired addresses or shipping preferences. I'd like to add a button that takes the user to a secondary screen where all shipping and billing addresses and shipping preferences related to his email account are diplayed and where when hitting a little pencil he can edit a specific address or if the hits a trashcan he can delete it. As well if the stars an address, that address becomes his top preference. Use all icons from FontAwesome, as we've been doing so so far. Help me both edit my current userProfile.jsx and henerate the additional screen 
+
+
+
+
+
+// ----> LAST FUNCTIONAL NOV29/26 @ 17:59 <----
+
+
+
+
+
 // import { useState, useEffect, useMemo } from "react";
 // import { useNavigate } from 'react-router-dom';
 // import axios from "axios";
 
-// import { faHouse, faUser, faCartShopping } from "@fortawesome/free-solid-svg-icons";
+// import { faHouse, faUser, faCartShopping, faListCheck } from "@fortawesome/free-solid-svg-icons";
 // import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 // import Logo from "/src/assets/images/GIS_Logo.png";
@@ -324,6 +335,10 @@ export default function UserProfile() {
 //   const editAddresses = () => navigate("/editAddress");
 //   const editInvoiceInfo = () => navigate("/editInvoice");
 //   const editShippingPrefs = () => navigate("/editShippingPreferences");
+  
+
+//   // NEW: go to full manager
+//   const goToManageAll = () => navigate("/manageAddresses");
 
 //   // --- Credenciales / email ---
 //   const [userCredentials, setUserCredentials] = useState(null);
@@ -465,8 +480,7 @@ export default function UserProfile() {
 //   const ciudadFiscal = billing?.ciudadFiscal || billing?.billingCity || "";
 //   const estadoFiscal = billing?.estadoFiscal || billing?.billingState || "";
 
-//   // (Opcionales que antes venían del CSV y ahora podrían faltar)
-//   const clienteDesde = ""; // si quieres mostrar algo, podrías guardarlo en users o calcularlo
+//   const clienteDesde = "";
 
 //   return (
 //     <body className="app-shell body-BG-Gradient">
@@ -481,7 +495,6 @@ export default function UserProfile() {
 //           onClick={goHomeLogo}
 //         />
 //       </div>
-//       {/* LOGOS END*/}
 
 //       <div className="app-main">
 //         <h3 className="clientProfile-headerLabel">
@@ -495,6 +508,20 @@ export default function UserProfile() {
 
 //         <div className="extraInfo-Div">
 //           <label className="clientProfile-subHeaderTitle">DETALLES DE TU CUENTA</label>
+
+//           {/* ===== Manage all button (NEW) ===== */}
+//           {/* <div style={{ display: "flex", marginBottom: 8 }}> */}
+//           <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8, marginRight: 10 }}>
+//             <button
+//               className="userProfile-ManageBtn"
+//               onClick={goToManageAll}
+//               style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+//               type="button"
+//             >
+//               <FontAwesomeIcon icon={faListCheck} />
+//               Gestionar preferencias
+//             </button>
+//           </div>
 
 //           {/* DIRECCIONES */}
 //           <div className="sectionHeader-iconEdit-Div">
@@ -582,8 +609,6 @@ export default function UserProfile() {
 //           </div>
 //         </div>
 //       </div>
-//       {/* FOOTER MENU END */}
 //     </body>
 //   );
 // }
-

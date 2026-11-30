@@ -1,5 +1,6 @@
 
-// in invoiceDetails.jsx, when admin selects either "Factura" or "Remisión", I'd like to navigate back to adminHome. Here is current invoiceDetails.jsx
+import AdminFooter from "./AdminFooter";
+
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
@@ -417,28 +418,16 @@ export default function InvoiceDetails() {
       </div>
 
       {/* FOOTER */}
-      <div className="footerMenuDiv">
-        <div className="footerHolder">
-          <div className="footerIcon-NameDiv" onClick={goToAdminHome}>
-            <FontAwesomeIcon icon={faHouse} className="footerIcons" />
-            <label className="footerIcon-Name">PRINCIPAL</label>
-          </div>
-          <div className="footerIcon-NameDiv" onClick={goToNewOrders}>
-            <FontAwesomeIcon icon={faCartShopping} className="footerIcons" />
-            <label className="footerIcon-Name">ORDENES</label>
-          </div>
-          <div className="footerIcon-NameDiv" onClick={goToDeliverReady}>
-            <FontAwesomeIcon icon={faCheckToSlot} className="footerIcons" />
-            <label className="footerIcon-Name">ENTREGAR</label>
-          </div>
-        </div>
-      </div>
+      <AdminFooter />
     </body>
   );
 }
 
 
-// ----> LAST FUNCTIONAL NOV26/26 @ 07:13 <----
+
+
+
+// -----> LAST FUNTCIONAL NOV28/26 @ 17:48 <----
 
 
 
@@ -446,6 +435,8 @@ export default function InvoiceDetails() {
 // import { useEffect, useMemo, useState } from "react";
 // import { useNavigate, useParams } from "react-router-dom";
 // import axios from "axios";
+// import Papa from "papaparse";
+// import { resolveCurrency, historicalPrice } from "../lib/orderCurrency.mjs";
 
 // import Logo from "/src/assets/images/GIS_Logo.png";
 // import summaryIcon from "/src/assets/images/Icono_fileDownload.png";
@@ -504,20 +495,15 @@ export default function InvoiceDetails() {
 //   const fmtNum = (v, locale = "es-MX") =>
 //     (Number(v) || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   
-//   const getItemCurrency = (it) => {
-//     const c = String(it?.currency || "").trim().toUpperCase();
-//     if (c === "USD" || c === "MXN") return c;
-//     // fallback: if you stored priceUSD/priceMXN, infer; else default MXN
-//     if (it?.priceUSD != null) return "USD";
-//     if (it?.priceMXN != null) return "MXN";
-//     return "MXN";
-//   };
-  
-//   const getUnitPrice = (it) => {
-//     const cur = getItemCurrency(it);
-//     if (cur === "USD") return Number(it?.priceUSD ?? it?.price ?? 0) || 0;
-//     return Number(it?.priceMXN ?? it?.price ?? 0) || 0;
-//   };
+//   const [catalog, setCatalog] = useState([]);
+//   useEffect(() => {
+//     let active = true;
+//     axios.get("https://docs.google.com/spreadsheets/d/e/2PACX-1vQJ3DHshfkMqlCrOlbh8DT_KYbLopkDOt5l4pdBldFqBgzuxGj0LMkaLxPpqevV7s6sUjk1Ock7d-M8/pub?gid=21868348&single=true&output=csv")
+//       .then(({ data }) => { if (active) setCatalog(Papa.parse(data, { header: true, skipEmptyLines: true, transformHeader: h => h.trim() }).data); })
+//       .catch(e => console.error("Product catalog unavailable", e));
+//     return () => { active = false; };
+//   }, []);
+//   const formatMoney = (value, currency) => value == null ? "Precio no disponible" : `$${fmtNum(value)} ${currency || "(moneda por confirmar)"}`;
 
 //   function parseCSV(csvText) {
 //     const rows = String(csvText || "").split(/\r?\n/).filter(Boolean);
@@ -798,10 +784,10 @@ export default function InvoiceDetails() {
 //             <div className="paymentValidationProducts-Div">
 //                 {Array.isArray(order?.items) && order.items.length > 0 ? (
 //                 order.items.map((item, index) => {
-//                     const cur = getItemCurrency(item);
-//                     const unit = getUnitPrice(item);
+//                     const cur = resolveCurrency(item, catalog);
+//                     const unit = historicalPrice(item, cur);
 //                     const qty = Number(item.amount) || 0;
-//                     const line = qty * unit;
+//                     const line = unit == null ? null : qty * unit;
 
 //                     return (
 //                     <div key={index} className="newOrderDets-Div">
@@ -820,12 +806,13 @@ export default function InvoiceDetails() {
 
 //                         <label className="orderDets-Label">
 //                             <b>Precio Unitario:</b>{" "}
-//                             {cur === "USD" ? `$${fmtNum(unit, "en-US")} USD` : `$${fmtNum(unit, "es-MX")} MXN`}
+//                             {formatMoney(unit, cur)}
 //                         </label>
 
 //                         <label className="orderDets-Label" style={{marginLeft:"50%", marginTop:"3%"}}>
 //                             <b>Sub-Total:</b>{" "}
-//                             {cur === "USD" ? `$${fmtNum(line, "en-US")} USD` : `$${fmtNum(line, "es-MX")} MXN`}
+//                             {formatMoney(line, cur)}
+//                             {/* {!item.currency && cur && <small> (moneda inferida del catálogo; verificar con cotización original)</small>} */}
 //                         </label>
 //                         </div>
 //                     </div>
@@ -881,3 +868,5 @@ export default function InvoiceDetails() {
 //     </body>
 //   );
 // }
+
+

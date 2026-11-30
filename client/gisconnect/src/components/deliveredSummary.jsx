@@ -1,4 +1,5 @@
-// in deliveredSummary.jsx I'd like to add some extras. In "Detalles de Envío" lets add the following mongodb new_orders fields right under shipping address: "Transportista" (preferredCarrier), "Método de Pago Envío" (shipPayMethod). And under "Preparación de Pedido", under "Pedido preparado por", lets add "Observaciones" (observations) 
+
+import AdminFooter from "./AdminFooter";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -911,27 +912,21 @@ export default function DeliveredSummary() {
       </div>
 
       {/* FOOTER NAV */}
-      <div className="footerMenuDiv">
-        <div className="footerHolder">
-          <div className="footerIcon-NameDiv" onClick={goToAdminHome}>
-            <FontAwesomeIcon icon={faHouse} className="footerIcons" />
-            <label className="footerIcon-Name">PRINCIPAL</label>
-          </div>
-          <div className="footerIcon-NameDiv" onClick={goToNewOrders}>
-            <FontAwesomeIcon icon={faCartShopping} className="footerIcons" />
-            <label className="footerIcon-Name">ORDENES</label>
-          </div>
-          <div className="footerIcon-NameDiv" onClick={goToPackageReady}>
-            <FontAwesomeIcon icon={faCheckToSlot} className="footerIcons" />
-            <label className="footerIcon-Name">ENTREGAR</label>
-          </div>
-        </div>
-      </div>
+      <AdminFooter />
     </body>
   );
 }
 
-// // hey chatgpt, in deliveredSummary.jsx I'd like to add the following feature that allows only certain admin user accounts to see the "Resumen Financiero" div. Make that div only visible for the following admin users: majo_test@gmail.com, info@greenimportsol.com, and ventas@greenimportsol.com. For all other user accounts, do not show "Resumen Financiero". As well, for this same screen, in "Productos" lets remove (for all users) the "Precio Unitario" field (for all products) and the "Total del producto". Here is my current deliveredSummary.jsx, please direct edit
+
+
+
+
+// ----> LAST FUNCTIONAL NOV28/26 @ 17:56 <-----
+
+
+
+
+
 // import { useEffect, useMemo, useState } from "react";
 // import { useParams, useNavigate } from "react-router-dom";
 // import axios from "axios";
@@ -946,6 +941,15 @@ export default function DeliveredSummary() {
 // // === Products catalog (CSV) ===
 // const PRODUCTS_CSV_URL =
 //   "https://docs.google.com/spreadsheets/d/e/2PACX-1vQJ3DHshfkMqlCrOlbh8DT_KYbLopkDOt5l4pdBldFqBgzuxGj0LMkaLxPpqevV7s6sUjk1Ock7d-M8/pub?gid=21868348&single=true&output=csv";
+
+// // === Who can see "Resumen Financiero" ===
+// const ALLOWED_ADMIN_EMAILS = new Set([
+//   "majo_test@gmail.com",
+//   "info@greenimportsol.com",
+//   "ventas@greenimportsol.com",
+//   "administracion@greenimportsol.com",
+//   "administracion2@greenimportsol.com",
+// ]);
 
 // export default function DeliveredSummary() {
 //   const { orderId } = useParams();
@@ -962,6 +966,15 @@ export default function DeliveredSummary() {
 
 //   // === Products CSV (Map keyed by NOMBRE_PRODUCTO)
 //   const [catalog, setCatalog] = useState(null);
+
+//   // === Current logged-in email (for financial visibility)
+//   const [currentUserEmail, setCurrentUserEmail] = useState("");
+//   useEffect(() => {
+//     const creds = JSON.parse(localStorage.getItem("userLoginCreds") || "null");
+//     const email = (creds?.correo || "").trim().toLowerCase();
+//     setCurrentUserEmail(email);
+//   }, []);
+//   const canSeeFinancial = ALLOWED_ADMIN_EMAILS.has(currentUserEmail);
 
 //   // ===== Fetch order =====
 //   useEffect(() => {
@@ -1027,12 +1040,10 @@ export default function DeliveredSummary() {
 //       .trim()
 //       .toLowerCase();
 
-//   // Optionally remove presentation bits from names to improve hits, but we still
-//   // ONLY use NOMBRE_PRODUCTO column from CSV (no SKU)
 //   const baseName = (s) => {
 //     let t = String(s || "");
-//     t = t.replace(/\s*—\s*.*$/u, ""); // drop “ — …”
-//     t = t.replace(/\(.*?\)/g, "");    // drop (…)
+//     t = t.replace(/\s*—\s*.*$/u, "");
+//     t = t.replace(/\(.*?\)/g, "");
 //     return norm(t);
 //   };
 
@@ -1047,7 +1058,6 @@ export default function DeliveredSummary() {
 //     return Number.isFinite(n) ? n : 0;
 //   };
 
-//   // Quote-aware CSV parser
 //   function parseCSVQuoted(csvText) {
 //     const rows = [];
 //     let row = [];
@@ -1130,7 +1140,6 @@ export default function DeliveredSummary() {
 //           const keyName = norm(nameRaw);
 //           const keyBase = baseName(nameRaw);
 
-//           // === Currency detection: USD first, else MXN ===
 //           const usd = Math.max(
 //             iUSD1 >= 0 ? parseMoney(row[iUSD1]) : 0,
 //             iUSD2 >= 0 ? parseMoney(row[iUSD2]) : 0
@@ -1143,7 +1152,7 @@ export default function DeliveredSummary() {
 //           let currency;
 //           if (usd > 0) currency = "USD";
 //           else if (mxn > 0) currency = "MXN";
-//           else currency = "MXN"; // default if neither present
+//           else currency = "MXN";
 
 //           const entry = {
 //             currency,
@@ -1225,29 +1234,29 @@ export default function DeliveredSummary() {
 //       return "";
 //     };
 //     return {
-//         street: firstNonEmpty("street", "calle", "addressLine1", "direccion", "calleEnvio"),
-//         exteriorNumber: firstNonEmpty("exteriorNumber", "extNumber", "numeroExterior", "noExterior", "numero", "exteriorEnvio"),
-//         interiorNumber: firstNonEmpty("interiorNumber", "intNumber", "numeroInterior", "noInterior", "interior", "interiorEnvio"),
-//         colony: firstNonEmpty("colony", "colonia", "neighborhood", "barrio", "coloniaEnvio"),
-//         city: firstNonEmpty("city", "municipality", "municipio", "localidad", "ciudadEnvio"),
-//         state: firstNonEmpty("state", "estado", "region", "estadoEnvio"),
-//         postalCode: firstNonEmpty("postalCode", "cp", "zip", "zipcode", "codigoPostal", "cpEnvio"),
-//         country: firstNonEmpty("country", "pais"),
-        
-//         contactName: firstNonEmpty("contactName", "contactoNombre"),
-//         phone: firstNonEmpty("phone", "telefono"),
-//         email: firstNonEmpty("email", "correo", "correoFiscal"),
-//         rfc: firstNonEmpty("rfc", "RFC", "rfcEmpresa"),
-//         businessName: firstNonEmpty("businessName", "razonSocial", "razon_social"),
-//         taxRegime: firstNonEmpty("taxRegime", "regimenFiscal", "regimen_fiscal"),
+//       street: firstNonEmpty("street", "calle", "addressLine1", "direccion", "calleEnvio"),
+//       exteriorNumber: firstNonEmpty("exteriorNumber", "extNumber", "numeroExterior", "noExterior", "numero", "exteriorEnvio"),
+//       interiorNumber: firstNonEmpty("interiorNumber", "intNumber", "numeroInterior", "noInterior", "interior", "interiorEnvio"),
+//       colony: firstNonEmpty("colony", "colonia", "neighborhood", "barrio", "coloniaEnvio"),
+//       city: firstNonEmpty("city", "municipality", "municipio", "localidad", "ciudadEnvio"),
+//       state: firstNonEmpty("state", "estado", "region", "estadoEnvio"),
+//       postalCode: firstNonEmpty("postalCode", "cp", "zip", "zipcode", "codigoPostal", "cpEnvio"),
+//       country: firstNonEmpty("country", "pais"),
+      
+//       contactName: firstNonEmpty("contactName", "contactoNombre"),
+//       phone: firstNonEmpty("phone", "telefono"),
+//       email: firstNonEmpty("email", "correo", "correoFiscal"),
+//       rfc: firstNonEmpty("rfc", "RFC", "rfcEmpresa"),
+//       businessName: firstNonEmpty("businessName", "razonSocial", "razon_social"),
+//       taxRegime: firstNonEmpty("taxRegime", "regimenFiscal", "regimen_fiscal"),
 
-//         billingStreet: firstNonEmpty("calleFiscal"),
-//         billingExterior: firstNonEmpty("exteriorFiscal"),
-//         billingInterior: firstNonEmpty("interiorFiscal"),
-//         billingColony: firstNonEmpty("coloniaFiscal"),
-//         billingCity: firstNonEmpty("ciudadFiscal"),
-//         billingState: firstNonEmpty("estadoFiscal"),
-//         billingCP: firstNonEmpty("cpFiscal"),
+//       billingStreet: firstNonEmpty("calleFiscal"),
+//       billingExterior: firstNonEmpty("exteriorFiscal"),
+//       billingInterior: firstNonEmpty("interiorFiscal"),
+//       billingColony: firstNonEmpty("coloniaFiscal"),
+//       billingCity: firstNonEmpty("ciudadFiscal"),
+//       billingState: firstNonEmpty("estadoFiscal"),
+//       billingCP: firstNonEmpty("cpFiscal"),
 //     };
 //   }
 
@@ -1265,7 +1274,7 @@ export default function DeliveredSummary() {
 //   const shipping = extractAddress(order?.shippingInfo);
 //   const billing = extractAddress(order?.billingInfo);
 
-//   // ✅ Detect pickup orders (string "Recoger en Matriz" or object flags)
+//   // Detect pickup orders
 //   const isPickupOrder = (() => {
 //     const si = order?.shippingInfo;
 //     if (typeof si === "string") {
@@ -1288,10 +1297,18 @@ export default function DeliveredSummary() {
 //     order?.packedBy ||
 //     order?.packingManager ||
 //     "";
+  
+//   // ===== Delivery person (who handled delivery) =====
+//   const deliveredBy =
+//   order?.deliveryWork?.claimedBy ||
+//   order?.delivery?.claimedBy ||
+//   order?.deliveryWork?.deliverer ||
+//   order?.deliverer ||
+//   "";
 
 //   const items = useMemo(() => (Array.isArray(order?.items) ? order.items : []), [order]);
 
-//   // Decorate items (unchanged) …
+//   // Decorate items (kept for currency detection if needed in future)
 //   const decoratedItems = useMemo(() => {
 //     const map = catalog;
 //     const toNum = (v) => (Number(v) || 0);
@@ -1406,6 +1423,23 @@ export default function DeliveredSummary() {
 
 //           <label><b>Pedido:</b> #{String(order?._id || "").slice(-5)}</label>
 //           <label><b>Fecha de Pedido: </b><label>{formatDate(order?.orderDate)}</label></label>
+//           <label><b>Hora de Pedido: </b>
+//             <label>
+//               {order.orderDate
+//                 ? (() => {
+//                   const d = new Date(order.orderDate);
+
+//                   // ⏰ Time (local device time)
+//                   const time = d.toLocaleTimeString("es-MX", {
+//                     hour: "2-digit",
+//                     minute: "2-digit",
+//                     hour12: true,
+//                   });
+//                   return `${time}`;
+//                 })()
+//               : "Sin fecha"}
+//             </label>
+//           </label>
 //           <br/>
 
 //           {/* ================== Productos ================== */}
@@ -1427,12 +1461,7 @@ export default function DeliveredSummary() {
 //                           </label>
 //                         )}
 //                         <label className="orderDets-Label"><b>Cantidad:</b> {item._qty}</label>
-//                         <label className="orderDets-Label">
-//                           <b>Precio Unitario:</b> ${fmtMoney(item._unit, item._currency === "USD" ? "en-US" : "es-MX")} {item._currency}
-//                         </label>
-//                         <label className="newOrderDetsTotal-Label">
-//                           <b>Total del producto:</b> ${fmtMoney(item._lineTotal, item._currency === "USD" ? "en-US" : "es-MX")} {item._currency}
-//                         </label>
+//                         {/* Removed Precio Unitario & Total del producto for all users */}
 //                       </div>
 //                     </div>
 //                   ))}
@@ -1442,77 +1471,146 @@ export default function DeliveredSummary() {
 //               )}
 //             </div>
 
-//             {/* ========== Totales financieros ========== */}
-//             <div className="headerEditIcon-Div">
-//               <label className="newUserData-Label">Resumen Financiero</label>
-//             </div>
-
-//             <div className="orderDelivered-ProductsDiv" style={{ marginTop: 8 }}>
-//               <div className="orderDetails-Div">
-//                 <label className="orderDets-Label" style={{ fontSize: 12, marginBottom: 4 }}>
-//                   <b>Subtotal productos USD:</b> ${fmtMoney(buckets.usd, "en-US")} USD
-//                 </label>
-//                 <label className="orderDets-Label" style={{ fontSize: 12 }}>
-//                   <b>Subtotal productos MXN:</b> ${fmtMoney(buckets.mxn, "es-MX")} MXN
-//                 </label>
-
-//                 <label className="orderDets-Label" style={{ fontSize: 12, marginTop: 6 }}>
-//                   <b>Divisa de pago:</b> {paymentCurrency}
-//                 </label>
-
-//                 {paymentCurrency === "USD" ? (
-//                   <>
-//                     <label className="newOrderDetsTotal-Label" style={{ marginTop: 6 }}>
-//                       <b>Total pagado (USD):</b>{" "}
-//                       {totalUSDNative != null ? `$${fmtMoney(totalUSDNative, "en-US")} USD` : "—"}
-//                     </label>
-//                     {Number.isFinite(totalMXNNative) && totalMXNNative > 0 && (
-//                       <label className="newOrderDetsTotal-Label">
-//                         <b>Total pagado (MXN):</b> ${fmtMoney(totalMXNNative, "es-MX")} MXN
-//                       </label>
-//                     )}
-//                   </>
-//                 ) : (
-//                   <>
-//                     <label className="newOrderDetsTotal-Label" style={{ marginTop: 6 }}>
-//                       <b>Total pagado (MXN):</b>{" "}
-//                       {totalAllMXN != null ? `$${fmtMoney(totalAllMXN, "es-MX")} MXN` : "—"}
-//                     </label>
-//                   </>
-//                 )}
-
-//                 <div style={{ fontSize: 11, color: "#888", marginTop: 8 }}>
-//                   {`Tipo de cambio utilizado para la transacción: ${
-//                     Number.isFinite(dofRate) && dofRate > 0 ? fmtMoney(dofRate, "es-MX") : "—"
-//                   }${dofDate ? `  (DOF ${dofDate})` : ""}`}
+//             {/* ========== Totales financieros (visible solo para correos permitidos) ========== */}
+//             {canSeeFinancial && (
+//               <>
+//                 <div className="headerEditIcon-Div">
+//                   <label className="newUserData-Label">Resumen Financiero</label>
 //                 </div>
 
-//                 {order?.evidenceFileExt && (
-//                   <div style={{ marginTop: 10 }}>
-//                     <div style={{ fontSize: 12, color: "#374151", marginBottom: 6 }}>
-//                       <b>Evidencia de pago:</b>
+//                 <div className="orderDelivered-ProductsDiv" style={{ marginTop: 8 }}>
+//                   <div className="orderDetails-Div">
+//                     <label className="orderDets-Label" style={{ fontSize: 12, marginBottom: 4 }}>
+//                       <b>Subtotal productos USD:</b> ${fmtMoney(buckets.usd, "en-US")} USD
+//                     </label>
+//                     <label className="orderDets-Label" style={{ fontSize: 12 }}>
+//                       <b>Subtotal productos MXN:</b> ${fmtMoney(buckets.mxn, "es-MX")} MXN
+//                     </label>
+
+//                     <label className="orderDets-Label" style={{ fontSize: 12, marginTop: 6 }}>
+//                       <b>Divisa de pago:</b> {paymentCurrency}
+//                     </label>
+
+//                     {paymentCurrency === "USD" ? (
+//                       <>
+//                         <label className="newOrderDetsTotal-Label" style={{ marginTop: 6 }}>
+//                           <b>Total pagado (USD):</b>{" "}
+//                           {totalUSDNative != null ? `$${fmtMoney(totalUSDNative, "en-US")} USD` : "—"}
+//                         </label>
+//                         {Number.isFinite(totalMXNNative) && totalMXNNative > 0 && (
+//                           <label className="newOrderDetsTotal-Label">
+//                             <b>Total pagado (MXN):</b> ${fmtMoney(totalMXNNative, "es-MX")} MXN
+//                           </label>
+//                         )}
+//                       </>
+//                     ) : (
+//                       <>
+//                         <label className="newOrderDetsTotal-Label" style={{ marginTop: 6 }}>
+//                           <b>Total pagado (MXN):</b>{" "}
+//                           {totalAllMXN != null ? `$${fmtMoney(totalAllMXN, "es-MX")} MXN` : "—"}
+//                         </label>
+//                       </>
+//                     )}
+
+//                     <div style={{ fontSize: 11, color: "#888", marginTop: 8 }}>
+//                       {`Tipo de cambio utilizado para la transacción: ${
+//                         Number.isFinite(dofRate) && dofRate > 0 ? fmtMoney(dofRate, "es-MX") : "—"
+//                       }${dofDate ? `  (DOF ${dofDate})` : ""}`}
 //                     </div>
-//                     <a href={fileUrl("payment")} target="_blank" rel="noreferrer">
-//                       {isImageMime(order.evidenceFileExt.mimetype) ? (
-//                         <img
-//                           src={fileUrl("payment")}
-//                           alt={order.evidenceFileExt.filename || "evidencia_de_pago"}
-//                           style={{ maxWidth: "100%", borderRadius: 8, boxShadow: "0 1px 6px rgba(0,0,0,.12)" }}
-//                         />
-//                       ) : (
-//                         <span>Descargar: {order.evidenceFileExt.filename || "pago"}</span>
+
+//                     {/* mODIF MAY04 */}
+//                     {/* {order?.evidenceFileExt && (
+//                       <div style={{ marginTop: 10 }}>
+//                         <div style={{ fontSize: 12, color: "#374151", marginBottom: 6 }}>
+//                           <b>Evidencia de pago:</b>
+//                         </div>
+//                         <a href={fileUrl("payment")} target="_blank" rel="noreferrer">
+//                           {isImageMime(order.evidenceFileExt.mimetype) ? (
+//                             <img
+//                               src={fileUrl("payment")}
+//                               alt={order.evidenceFileExt.filename || "evidencia_de_pago"}
+//                               style={{ maxWidth: "100%", borderRadius: 8, boxShadow: "0 1px 6px rgba(0,0,0,.12)" }}
+//                             />
+//                           ) : (
+//                             <span>Descargar: {order.evidenceFileExt.filename || "pago"}</span>
+//                           )}
+//                         </a>
+//                       </div>
+//                     )} */}
+//                     <div style={{ marginTop: 10 }}>
+//                       <div style={{ fontSize: 12, color: "#374151", marginBottom: 6 }}>
+//                         <b>Evidencia de pago:</b>
+//                       </div>
+
+//                       {/* ✅ CASE 1: NUEVO → múltiples imágenes */}
+//                       {Array.isArray(order?.paymentEvidence) && order.paymentEvidence.length > 0 ? (
+//                         <div
+//                           style={{
+//                             display: "grid",
+//                             gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))",
+//                             gap: 10,
+//                           }}
+//                         >
+//                           {order.paymentEvidence.map((_, idx) => (
+//                             <a
+//                               key={`pay-${idx}`}
+//                               href={`${API}/orders/${orderId}/evidence/payment/${idx}`}
+//                               target="_blank"
+//                               rel="noreferrer"
+//                             >
+//                               <img
+//                                 src={`${API}/orders/${orderId}/evidence/payment/${idx}`}
+//                                 alt={`evidencia_${idx + 1}`}
+//                                 style={{
+//                                   width: "100%",
+//                                   height: 120,
+//                                   objectFit: "cover",
+//                                   borderRadius: 8,
+//                                   boxShadow: "0 1px 6px rgba(0,0,0,.12)",
+//                                 }}
+//                               />
+//                             </a>
+//                           ))}
+//                         </div>
+//                       ) : 
+
+//                       /* 🟡 CASE 2: LEGACY → una sola imagen */
+//                       order?.evidenceFileExt ? (
+//                         <a href={fileUrl("payment")} target="_blank" rel="noreferrer">
+//                           {isImageMime(order.evidenceFileExt.mimetype) ? (
+//                             <img
+//                               src={fileUrl("payment")}
+//                               alt={order.evidenceFileExt.filename || "evidencia_de_pago"}
+//                               style={{
+//                                 maxWidth: "100%",
+//                                 borderRadius: 8,
+//                                 boxShadow: "0 1px 6px rgba(0,0,0,.12)",
+//                               }}
+//                             />
+//                           ) : (
+//                             <span>Descargar: {order.evidenceFileExt.filename || "pago"}</span>
+//                           )}
+//                         </a>
+//                       ) : 
+
+//                       /* 🔴 CASE 3: NO HAY NADA */
+//                       (
+//                         <span style={{ fontSize: 12, color: "#6b7280" }}>
+//                           (Sin evidencia de pago)
+//                         </span>
 //                       )}
-//                     </a>
+//                     </div>
+//                     {/* MODIF MAY04 */}
 //                   </div>
-//                 )}
-//               </div>
-//             </div>
+//                 </div>
+//               </>
+//             )}
 
 //             {/* ========== Dirección de Envío / Detalles de Pedido (Pickup) ========== */}
 //             <div className="deliveryDets-AddressDiv">
 //               <div className="headerEditIcon-Div">
 //                 <label className="newUserData-Label">
-//                   {isPickupOrder ? "Detalles de Pedido" : "Dirección de Envío"}
+//                   {isPickupOrder ? "Detalles de Pedido" : "Detalles de Envío"}
 //                 </label>
 //               </div>
 //               <div className="existingQuote-Div">
@@ -1547,7 +1645,21 @@ export default function DeliveredSummary() {
 //                       )}
 //                       {shipping.postalCode && <label className="productDetail-Label">C.P.: {shipping.postalCode}</label>}
 //                       {shipping.country && <label className="productDetail-Label">{shipping.country}</label>}
+
+//                       {/* ✅ NEW: Order-level shipping fields */}
+//                       {order?.preferredCarrier && (
+//                         <label className="productDetail-Label">
+//                           <b>Transportista:</b> {String(order.preferredCarrier).trim()}
+//                         </label>
+//                       )}
+
+//                       {order?.shipPayMethod && (
+//                         <label className="productDetail-Label">
+//                           <b>Método de Pago Envío:</b> {String(order.shipPayMethod).trim()}
+//                         </label>
+//                       )}
 //                     </>
+                    
 //                   )}
 //                 </div>
 //               </div>
@@ -1613,6 +1725,15 @@ export default function DeliveredSummary() {
 //                   {order?.paymentAccount && (
 //                     <label className="productDetail-Label">Cuenta de recepción de pago: {order.paymentAccount}</label>
 //                   )}
+//                   {/* Tipo de Nota */}
+//                   <label className="productDetail-Label">
+//                     <b>Tipo de Nota:</b>{" "}
+//                     {order?.invoiceNoteType === "Factura"
+//                       ? "Factura"
+//                       : order?.invoiceNoteType === "Nota de Remisión"
+//                         ? "Nota de Remisión"
+//                         : "—"}
+//                   </label>
 //                 </div>
 //               </div>
 //             </div>
@@ -1627,6 +1748,13 @@ export default function DeliveredSummary() {
 //                   <label className="productDetail-Label">
 //                     <b>Pedido preparado por:</b> {packerName || "—"}
 //                   </label>
+
+//                   {/* ✅ NEW: Observaciones */}
+//                   {order?.observations && String(order.observations).trim() !== "" && (
+//                     <label className="productDetail-Label">
+//                       <b>Observaciones:</b> {String(order.observations).trim()}
+//                     </label>
+//                   )}
 
 //                   {/* Fotos de empaque */}
 //                   {Array.isArray(order?.packingEvidenceExt) && order.packingEvidenceExt.length > 0 ? (
@@ -1666,13 +1794,23 @@ export default function DeliveredSummary() {
 //               <div className="existingQuote-Div">
 //                 <div className="quoteAndFile-Div">
 //                   <label className="productDetail-Label">
-//                     Fecha de entrega: <label>{formatDate(order?.deliveryDateYMD || order?.deliveryDate)}</label>
+//                     <b>Fecha de entrega:</b> <label>{formatDate(order?.deliveryDateYMD || order?.deliveryDate)}</label>
 //                   </label>
+//                   {deliveredBy && (
+//                     <label className="productDetail-Label">
+//                       <b>Entregado por:</b> {deliveredBy}
+//                     </label>
+//                   )}
 //                   {order?.trackingNumber && (
 //                     <label className="productDetail-Label">Número de guía: {order.trackingNumber}</label>
 //                   )}
-//                   {order?.insuredAmount != null && order?.insuredAmount !== "" && (
+//                   {/* {order?.insuredAmount != null && order?.insuredAmount !== "" && (
 //                     <label className="productDetail-Label"><b>Monto asegurado:</b> ${fmtMoney(order.insuredAmount, "es-MX")} MXN</label>
+//                   )} */}
+//                   {!isPickupOrder && order?.insuredAmount != null && order?.insuredAmount !== "" && (
+//                     <label className="productDetail-Label">
+//                       <b>Monto asegurado:</b> ${fmtMoney(order.insuredAmount, "es-MX")} MXN
+//                     </label>
 //                   )}
 //                   {order?.deliveryEvidenceExt && (
 //                     <div style={{ marginTop: 10 }}>
@@ -1720,8 +1858,4 @@ export default function DeliveredSummary() {
 //     </body>
 //   );
 // }
-
-
-
-
 

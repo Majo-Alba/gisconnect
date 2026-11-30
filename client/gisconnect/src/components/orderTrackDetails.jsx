@@ -1,4 +1,4 @@
-// in orderTrackFetails.jsx I'd like for the user to be able to upload up to 3 images, instead of only 1 as it currently allows. Here is current orderTrackDetails.jsx and router.js
+
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
 import { ProgressBar, Step } from "react-step-progress-bar";
@@ -287,6 +287,8 @@ export default function OrderTrackDetails() {
   };
 
   const toggleProduct = (key) => {
+    setSelectedDocTypes([]);
+    setDocDropdownOpen(false);
     setSelectedProducts((prev) => {
       if (key === "ALL_PRODUCTS") {
         return prev.includes("ALL_PRODUCTS") ? [] : ["ALL_PRODUCTS"];
@@ -306,6 +308,8 @@ export default function OrderTrackDetails() {
     return docLookup[k1] || docLookup[k2] || docLookup[k3] || null;
   };
   // END MAR/31
+
+  const availableDocTypes = DOC_TYPES.filter(doc => uniqueOrderProducts.some(item => selectedProductKeys.includes(makeKey(item.product, item.presentation)) && getDocsForItem(item)?.[doc.key]?.fileId));
 
   const labels = [
     "Pedido \n Realizado",
@@ -541,7 +545,7 @@ export default function OrderTrackDetails() {
         );
   
       // update status
-      await fetch(`${API}/order/${orderId}/status`, {
+      if (!(order?.paymentOption === "Crédito" && getCurrentPosition(order.orderStatus)>=2)) await fetch(`${API}/order/${orderId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderStatus: "Evidencia Subida" }),
@@ -686,60 +690,6 @@ export default function OrderTrackDetails() {
             <label className="orderNumber-Label">DOCUMENTOS DEL PRODUCTO</label>
 
             <div className="selectFilesAndProducts-Div" style={{ display: "grid", gap: 10, marginTop: 10}}>
-              {/* Dropdown documentos */}
-              <div style={{ position: "relative" }}>
-                <button
-                  type="button"
-                  className="selectFilesDropdown-Btn"
-                  style={{ width: "100%", maxWidth: 250, marginLeft: "8.5%", marginTop: "6%", fontStyle: "italic", color: "gray", fontWeight:"normal", textAlign:"left", paddingLeft:"5%"  }}
-                  onClick={() => setDocDropdownOpen((v) => !v)}
-                >
-                  Seleccionar documentos ▼
-                </button>
-
-                {docDropdownOpen && (
-                  <div
-                    style={{
-                      marginTop: 8,
-                      marginLeft: "8.5%",
-                      background: "#fff",
-                      border: "1px solid #ddd",
-                      borderRadius: 8,
-                      padding: 10,
-                      boxShadow: "0 6px 18px rgba(0,0,0,0.12)",
-                      zIndex: 20,
-                      position: "relative",
-                      width: "100%",
-                      maxWidth: 250,
-
-                    }}
-                  >
-                    <label style={{ display: "block", marginBottom: 8,  }}>
-                      <input
-                        type="checkbox"
-                        checked={selectedDocTypes.includes("ALL_DOCS")}
-                        onChange={() => toggleDocType("ALL_DOCS")}
-                      />{" "}
-                      Descargar todos
-                    </label>
-
-                    {DOC_TYPES.map((doc) => (
-                      <label key={doc.key} style={{ display: "block", marginBottom: 8 }}>
-                        <input
-                          type="checkbox"
-                          checked={
-                            selectedDocTypes.includes("ALL_DOCS") ||
-                            selectedDocTypes.includes(doc.key)
-                          }
-                          onChange={() => toggleDocType(doc.key)}
-                        />{" "}
-                        {doc.label}
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
-
               {/* Dropdown productos */}
               <div style={{ position: "relative" }}>
                 <button
@@ -792,6 +742,61 @@ export default function OrderTrackDetails() {
                         </label>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+
+              {/* Dropdown documentos */}
+              <div style={{ position: "relative" }}>
+                <button
+                  type="button"
+                  className="selectFilesDropdown-Btn"
+                  style={{ width: "100%", maxWidth: 250, marginLeft: "8.5%", marginTop: "6%", fontStyle: "italic", color: "gray", fontWeight:"normal", textAlign:"left", paddingLeft:"5%"  }}
+                  disabled={!availableDocTypes.length}
+                  onClick={() => setDocDropdownOpen((v) => !v)}
+                >
+                  Seleccionar documentos ▼
+                </button>
+
+                {docDropdownOpen && (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      marginLeft: "8.5%",
+                      background: "#fff",
+                      border: "1px solid #ddd",
+                      borderRadius: 8,
+                      padding: 10,
+                      boxShadow: "0 6px 18px rgba(0,0,0,0.12)",
+                      zIndex: 20,
+                      position: "relative",
+                      width: "100%",
+                      maxWidth: 250,
+
+                    }}
+                  >
+                    <label style={{ display: "block", marginBottom: 8,  }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedDocTypes.includes("ALL_DOCS")}
+                        onChange={() => toggleDocType("ALL_DOCS")}
+                      />{" "}
+                      Descargar todos
+                    </label>
+
+                    {availableDocTypes.map((doc) => (
+                      <label key={doc.key} style={{ display: "block", marginBottom: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            selectedDocTypes.includes("ALL_DOCS") ||
+                            selectedDocTypes.includes(doc.key)
+                          }
+                          onChange={() => toggleDocType(doc.key)}
+                        />{" "}
+                        {doc.label}
+                      </label>
+                    ))}
                   </div>
                 )}
               </div>
@@ -970,7 +975,7 @@ export default function OrderTrackDetails() {
 
             <div className="file-upload-wrapper">
               <label htmlFor="evidenceFile" className="custom-file-upload">
-                Elegir archivo
+                Elegir hasta 5 archivos
               </label>
               <input
                 id="evidenceFile"
@@ -980,9 +985,9 @@ export default function OrderTrackDetails() {
                 onChange={(e) => {
                   const files = Array.from(e.target.files || []);
 
-                  // 🚫 Limit to 3 files
-                  if (files.length > 3) {
-                    alert("Máximo 3 archivos.");
+                  // Limit to 5 files
+                  if (files.length > 5) {
+                    alert("Máximo 5 archivos.");
                     return;
                   }
 
@@ -993,7 +998,9 @@ export default function OrderTrackDetails() {
                     return;
                   }
 
+                  if (files.reduce((sum, f) => sum + f.size, 0) > 10 * 1024 * 1024) { alert("El total de archivos no debe superar 10 MB."); return; }
                   setEvidenceFiles(files);
+                  e.target.value = "";
                 }}
                 style={{ display: "none" }}
               />
@@ -1065,415 +1072,44 @@ export default function OrderTrackDetails() {
 }
 
 
-// REMOVED AREAS (MAY04): ADDING LOGIC FOR UPLOADING UP TO 3 PIECES OF PAYMENT EVIDENCE
-
-  // const [evidenceFile, setEvidenceFile] = useState(null);
-
-    // NEW MAR/31
-  // const normalizeUrl = (url = "") => {
-  //   const clean = String(url || "").trim();
-  
-  //   const match = clean.match(/\/file\/d\/([^/]+)/);
-  
-  //   if (match && match[1]) {
-  //     const fileId = match[1];
-  
-  //     // ✅ Use preview instead of forced download
-  //     return `https://drive.google.com/file/d/${fileId}/preview`;
-  //   }
-  
-  //   return clean;
-  // };
-
-
-   // modif apr28
-
-  // async function uploadEvidence() {
-  //   if (!evidenceFile || !order?._id) {
-  //     alert("Seleccione una imagen válida.");
-  //     return;
-  //   }
-  
-  //   const isAllowed = evidenceFile.type.startsWith("image/") || evidenceFile.type === "application/pdf";
-  //   if (!isAllowed) {
-  //     alert("Formato no permitido. Sube imagen o PDF.");
-  //     return;
-  //   }
-  //   if (evidenceFile.size > 25 * 1024 * 1024) {
-  //     alert("Archivo excede 25MB.");
-  //     return;
-  //   }
-  
-  //   setUploadErr("");
-  //   setUploadOk("");
-  //   setUploadBusy(true);
-  //   setUploadProgress(0);
-  
-  //   try {
-  //     // 1) Upload to your existing S3-backed endpoint (unchanged)
-  //     const form = new FormData();
-  //     form.append("file", evidenceFile);
-  
-  //     const s3Resp = await axios.post(`${API}/orders/${order._id}/evidence/payment`, form, {
-  //       onUploadProgress: (pe) => {
-  //         if (!pe.total) return;
-  //         setUploadProgress(Math.round((pe.loaded / pe.total) * 100));
-  //       },
-  //     });
-  
-  //     // If your S3 route returns the file URL/filename, pluck them here
-  //     const s3Url    = s3Resp?.data?.url || s3Resp?.data?.Location || "";
-  //     const filename = s3Resp?.data?.filename || evidenceFile.name || "";
-  
-  //     // 2) Tell the API to trigger the evidence-stage push (no re-upload)
-  //     await fetch(`${API}/orders/${order._id}/evidence/mark-payment`, {
-  //       method: "POST",
-  //       headers: { "Content-Type": "application/json" },
-  //       body: JSON.stringify({ s3Url, filename }),
-  //     });
-  
-  //     // 3) Keep your original status update so the progress bar & lists move
-  //     await fetch(`${API}/order/${order._id}/status`, {
-  //       method: "PATCH",
-  //       headers: { "Content-Type": "application/json" },
-  //       body: JSON.stringify({ orderStatus: "Evidencia Subida" }),
-  //     });
-  
-  //     // 4) Local optimistics + refresh
-  //     setOrder(prev => prev ? { ...prev, orderStatus: "Evidencia Subida" } : prev);
-  //     setUploadOk("¡Evidencia subida con éxito!");
-  //     setEvidenceFile(null);
-  //     await loadOrder();
-  //   } catch (e) {
-  //     console.error("Error al subir evidencia:", e);
-  //     setUploadErr(e?.response?.data?.error || e.message || "No se pudo subir la evidencia.");
-  //   } finally {
-  //     setUploadBusy(false);
-  //     setTimeout(() => setUploadProgress(0), 800);
-  //   }
-  // }
-
-  // NEW MAR/31
-  // async function downloadSelectedDocs() {
-  //   if (!selectedDocTypeKeys.length) {
-  //     alert("Selecciona al menos un tipo de documento.");
-  //     return;
-  //   }
-  
-  //   if (!selectedProductKeys.length) {
-  //     alert("Selecciona al menos un producto.");
-  //     return;
-  //   }
-  
-  //   const chosenItems = uniqueOrderProducts.filter((item) =>
-  //     selectedProductKeys.includes(makeKey(item.product, item.presentation))
-  //   );
-  
-  //   const files = [];
-  
-  //   for (const item of chosenItems) {
-  //     const docs = getDocsForItem(item);
-  //     if (!docs) continue;
-  
-  //     for (const docKey of selectedDocTypeKeys) {
-  //       const url = normalizeUrl(docs?.[docKey]);
-  //       if (!url) continue;
-  
-  //       const cleanDocName = docKey.replace(/_URL$/, "").toLowerCase();
-  
-  //       const safeBaseName = `${item.product}_${cleanDocName}`
-  //         .replace(/[^\w\-]+/g, "_")
-  //         .replace(/^_+|_+$/g, "");
-  
-  //       files.push({
-  //         url,
-  //         name: `${safeBaseName}.pdf`,
-  //       });
-  //     }
-  //   }
-  
-  //   if (!files.length) {
-  //     alert("No encontramos documentos disponibles.");
-  //     return;
-  //   }
-  
-  //   try {
-  //     const res = await fetch(`${API}/download-product-docs`, {
-  //       method: "POST",
-  //       headers: {
-  //         "Content-Type": "application/json",
-  //       },
-  //       body: JSON.stringify({ files }),
-  //     });
-  
-  //     const blob = await res.blob();
-  //     saveAs(blob, `documentos_pedido_${orderId}.zip`);
-  //   } catch (err) {
-  //     console.error(err);
-  //     alert("Error descargando documentos.");
-  //   }
-  // }
-
-  // here apr29
-  // async function uploadEvidence() {
-  //   if (!evidenceFiles.length || !order?._id) {
-  //     alert("Seleccione al menos un archivo.");
-  //     return;
-  //   }
-  
-  //   setUploadErr("");
-  //   setUploadOk("");
-  //   setUploadBusy(true);
-  //   setUploadProgress(0);
-  
-  //   try {
-  //     const uploadedFiles = [];
-  
-  //     // 🚀 Upload sequentially (IMPORTANT for memory stability)
-  //     for (let i = 0; i < evidenceFiles.length; i++) {
-  //       const file = evidenceFiles[i];
-  
-  //       const form = new FormData();
-  //       form.append("file", file);
-  
-  //       const res = await axios.post(
-  //         `${API}/orders/${order._id}/evidence/payment`,
-  //         form,
-  //         {
-  //           onUploadProgress: (pe) => {
-  //             if (!pe.total) return;
-  //             const progress = Math.round((pe.loaded / pe.total) * 100);
-  //             setUploadProgress(progress);
-  //           },
-  //         }
-  //       );
-  
-  //       uploadedFiles.push({
-  //         url: res?.data?.url || res?.data?.Location || "",
-  //         filename: res?.data?.filename || file.name,
-  //       });
-  //     }
-  
-  //     // 🔥 Send ALL files metadata
-  //     await fetch(`${API}/orders/${order._id}/evidence/mark-payment`, {
-  //       method: "POST",
-  //       headers: { "Content-Type": "application/json" },
-  //       body: JSON.stringify({ files: uploadedFiles }),
-  //     });
-  
-  //     // status update
-  //     await fetch(`${API}/order/${order._id}/status`, {
-  //       method: "PATCH",
-  //       headers: { "Content-Type": "application/json" },
-  //       body: JSON.stringify({ orderStatus: "Evidencia Subida" }),
-  //     });
-  
-  //     setOrder(prev => prev ? { ...prev, orderStatus: "Evidencia Subida" } : prev);
-  //     setUploadOk("¡Evidencias subidas con éxito!");
-  //     setEvidenceFiles([]);
-  //     await loadOrder();
-  
-  //   } catch (e) {
-  //     console.error("Error al subir evidencia:", e);
-  //     setUploadErr("No se pudo subir la evidencia.");
-  //   } finally {
-  //     setUploadBusy(false);
-  //     setTimeout(() => setUploadProgress(0), 800);
-  //   }
-  // }
-
-  // MOFID MAY04
-  // async function uploadEvidence() {
-  //   if (!evidenceFiles.length || !order?._id) {
-  //     alert("Seleccione al menos un archivo.");
-  //     return;
-  //   }
-  
-  //   setUploadErr("");
-  //   setUploadOk("");
-  //   setUploadBusy(true);
-  //   setUploadProgress(0);
-  
-  //   try {
-  //     const uploadedFiles = [];
-  
-  //     for (let i = 0; i < evidenceFiles.length; i++) {
-  //       const file = evidenceFiles[i];
-  
-  //       const form = new FormData();
-  //       form.append("file", file);
-  
-  //       const res = await axios.post(
-  //         `${API}/orders/${order._id}/evidence/payment`,
-  //         form,
-  //         {
-  //           headers: { "Content-Type": "multipart/form-data" },
-  //           onUploadProgress: (pe) => {
-  //             if (!pe.total) return;
-  //             const progress = Math.round((pe.loaded / pe.total) * 100);
-  //             setUploadProgress(progress);
-  //           },
-  //         }
-  //       );
-  
-  //       const data = res?.data || {};
-  
-  //       // Modif may04
-  //       // const fileUrl =
-  //       //   data.url ||
-  //       //   data.s3Url ||
-  //       //   data.Location ||
-  //       //   data.location ||
-  //       //   data.fileUrl ||
-  //       //   data.publicUrl ||
-  //       //   data.data?.url ||
-  //       //   data.data?.s3Url ||
-  //       //   data.file?.url ||
-  //       //   data.file?.Location ||
-  //       //   "";
-
-  //       // --> here
-  //       const fileUrl =
-  //         data.url ||
-  //         data.s3Url ||
-  //         data.Location ||
-  //         data.location ||
-  //         data.fileUrl ||
-  //         data.publicUrl ||
-  //         data.data?.url ||
-  //         data.data?.s3Url ||
-  //         data.file?.url ||
-  //         data.file?.Location ||
-  //         "";
-
-  //       const fileKey =
-  //         data.key ||
-  //         data.s3Key ||
-  //         data.data?.key ||
-  //         data.file?.key ||
-  //         "";
-
-  //       // --> end here
-  
-  //       const fileName =
-  //         data.filename ||
-  //         data.fileName ||
-  //         data.originalname ||
-  //         data.file?.filename ||
-  //         data.file?.originalname ||
-  //         file.name;
-  
-  //     //   if (!fileUrl) {
-  //     //     console.error("Upload response did not include URL:", data);
-  //     //     throw new Error("La evidencia se subió, pero el servidor no regresó URL.");
-  //     //   }
-  
-  //     //   uploadedFiles.push({
-  //     //     url: String(fileUrl).trim(),
-  //     //     filename: String(fileName).trim(),
-  //     //   });
-  //     // }
-
-  //       // --> Here apr04
-  //       if (!fileUrl && !fileKey) {
-  //         console.error("Upload response did not include URL or key:", data);
-  //         throw new Error("La evidencia se subió, pero el servidor no regresó URL ni key.");
-  //       }
-        
-  //       // OFF MAY04
-  //       // uploadedFiles.push({
-  //       //   url: String(fileUrl || "").trim(),
-  //       //   key: String(fileKey || "").trim(),
-  //       //   filename: String(fileName).trim(),
-  //       // });
-  //       // OFF MAY04
-  //     }
-  //     // --> end here apr04
-  //     // modif apr04
-  
-  //     // OFF MAY04
-  //     // const markRes = await fetch(`${API}/orders/${order._id}/evidence/mark-payment`, {
-  //     //   method: "POST",
-  //     //   headers: { "Content-Type": "application/json" },
-  //     //   body: JSON.stringify({ files: uploadedFiles }),
-  //     // });
-  //     // OFF MAY04
-  
-  //     const markData = await markRes.json().catch(() => ({}));
-  
-  //     if (!markRes.ok || !markData?.ok) {
-  //       console.error("mark-payment failed:", markData);
-  //       throw new Error(markData?.error || "No se pudo marcar la evidencia de pago.");
-  //     }
-  
-  //     const statusRes = await fetch(`${API}/order/${order._id}/status`, {
-  //       method: "PATCH",
-  //       headers: { "Content-Type": "application/json" },
-  //       body: JSON.stringify({ orderStatus: "Evidencia Subida" }),
-  //     });
-  
-  //     if (!statusRes.ok) {
-  //       const statusText = await statusRes.text().catch(() => "");
-  //       throw new Error(statusText || "No se pudo actualizar el estado.");
-  //     }
-  
-  //     setOrder((prev) =>
-  //       prev
-  //         ? {
-  //             ...prev,
-  //             orderStatus: "Evidencia Subida",
-  //             paymentEvidenceMeta: {
-  //               ...(prev.paymentEvidenceMeta || {}),
-  //               files: uploadedFiles,
-  //               markedAt: new Date().toISOString(),
-  //             },
-  //           }
-  //         : prev
-  //     );
-  
-  //     setUploadOk("¡Evidencias subidas con éxito!");
-  //     setEvidenceFiles([]);
-  //     await loadOrder();
-  //   } catch (e) {
-  //     console.error("Error al subir evidencia:", e);
-  //     setUploadErr(e?.message || "No se pudo subir la evidencia.");
-  //   } finally {
-  //     setUploadBusy(false);
-  //     setTimeout(() => setUploadProgress(0), 800);
-  //   }
-  // }
-
-
-// END REMOVED AREAS (MAY04): ADDING LOGIC FOR UPLOADING UP TO 3 PIECES OF PAYMENT EVIDENCE
 
 
 
 
 
 
+
+// ----> LAST FUNCTIONAL NOV29/26 @ 17:57 <----
+
+
+
+
+
+// // in orderTrackFetails.jsx I'd like for the user to be able to upload up to 3 images, instead of only 1 as it currently allows. Here is current orderTrackDetails.jsx and router.js
+// import { useEffect, useMemo, useState } from "react";
+// import { useLocation, useParams, useNavigate } from "react-router-dom";
 // import { ProgressBar, Step } from "react-step-progress-bar";
 // import "react-step-progress-bar/styles.css";
-
-// import axios from "axios";
-// import { API } from "/src/lib/api";
-// import { useParams, useNavigate, useLocation } from "react-router-dom";
-// import { useState, useEffect, useRef } from "react";
 
 // import jsPDF from "jspdf";
 // import "jspdf-autotable";
 
+// import { saveAs } from "file-saver";
+
 // import { faHouse, faUser, faCartShopping } from "@fortawesome/free-solid-svg-icons";
+// import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 // import { docDesign } from "/src/components/documentDesign";
-// import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 // // IMAGES
 // import logoImage from "../assets/images/GIS_Logo.png";
 // import pedidoIcon from "../assets/images/Icono_Pedidos.png";
 // import fallbackImg from "../assets/images/Product_GISSample.png";
 
-// // NEW: CSV for product images
+// // CSV + HTTP
+// import axios from "axios";
 // import Papa from "papaparse";
+// import { API } from "/src/lib/api"; // 
 
 // export default function OrderTrackDetails() {
 //   const navigate = useNavigate();
@@ -1481,43 +1117,128 @@ export default function OrderTrackDetails() {
 //   const location = useLocation();
 
 //   const [order, setOrder] = useState(location.state?.order || null);
-//   const [loading, setLoading] = useState(true);
-//   const [err, setErr] = useState("");
+
+//   // Upload UI state
+//   const [evidenceFiles, setEvidenceFiles] = useState([]);
+//   const [uploadBusy, setUploadBusy] = useState(false);
+//   const [uploadProgress, setUploadProgress] = useState(0);
+//   const [progress, setProgress] = useState(0);
+//   const [uploadErr, setUploadErr] = useState("");
+//   const [uploadOk, setUploadOk] = useState("");
 
 //   // ====== IMAGE LOOKUP (robust keys) ======
 //   const [imageLookup, setImageLookup] = useState({});
 
-//   // Canonicalizer: remove accents, toLowerCase, strip non-alphanumerics
+//   // NEW MAR/31
+//   const INVENTARIO_BASE_CSV_URL =
+//   "https://docs.google.com/spreadsheets/d/e/2PACX-1vQJ3DHshfkMqlCrOlbh8DT_KYbLopkDOt5l4pdBldFqBgzuxGj0LMkaLxPpqevV7s6sUjk1Ock7d-M8/pub?gid=21868348&single=true&output=csv";
+
+//   const DOC_TYPES = [
+//     { key: "FICHA_TECNICA_URL", label: "Ficha Técnica" },
+//     { key: "HOJA_DE_SEGURIDAD_URL", label: "Hoja de Seguridad" },
+//     { key: "CERTIFICADO_OMRI_URL", label: "Certificado OMRI" },
+//     { key: "CERTIFICADO_DE_ANALISIS_URL", label: "Certificado de Análisis" },
+//   ];
+
+//   const [docLookup, setDocLookup] = useState({});
+//   const [docsLoading, setDocsLoading] = useState(false);
+//   const [docsLoaded, setDocsLoaded] = useState(false);
+//   const [docsErr, setDocsErr] = useState("");
+
+//   const [docDropdownOpen, setDocDropdownOpen] = useState(false);
+//   const [productDropdownOpen, setProductDropdownOpen] = useState(false);
+
+//   const [selectedDocTypes, setSelectedDocTypes] = useState([]);
+//   const [selectedProducts, setSelectedProducts] = useState([]);
+//   // END MAR/31
+
 //   const canon = (s = "") =>
 //     String(s)
 //       .normalize("NFD")
 //       .replace(/[\u0300-\u036f]/g, "")
 //       .toLowerCase()
-//       .replace(/\s+/g, "") // collapse/remove spaces
-//       .replace(/[^a-z0-9]/g, "") // drop punctuation like ".", "-", "/"
+//       .replace(/\s+/g, "")
+//       .replace(/[^a-z0-9]/g, "")
 //       .trim();
 
 //   const makeKey = (product = "", presentation = "") =>
 //     `${canon(product)}__${canon(presentation)}`;
 
+//   const getCurrentPosition = (status) => {
+//     if (!status) return 0;
+//     const s = status.toLowerCase();
+//     if (s.includes("realizado")) return 0;
+//     if (s.includes("evidencia")) return 1;
+//     if (s.includes("verificado")) return 2;
+//     if (s.includes("preparando")) return 3;
+//     if (s.includes("etiqueta")) return 4;
+//     if (s.includes("entregado")) return 5;
+//     return 0;
+//   };
+
+//   const normalizeUrl = (url = "") => {
+//     const clean = String(url || "").trim();
+//     const match = clean.match(/\/file\/d\/([^/]+)/);
+  
+//     if (match && match[1]) {
+//       const fileId = match[1];
+  
+//       return {
+//         download: `https://drive.google.com/uc?export=download&id=${fileId}`,
+//         fileId,
+//       };
+//     }
+  
+//     return { download: clean, fileId: null };
+//   };
+
+//   const isPreparingOrLater = useMemo(() => {
+//     return getCurrentPosition(order?.orderStatus) >= 3;
+//   }, [order?.orderStatus]);
+
+//   const uniqueOrderProducts = useMemo(() => {
+//     const arr = Array.isArray(order?.items) ? order.items : [];
+//     const seen = new Set();
+
+//     return arr.filter((item) => {
+//       const key = makeKey(item?.product || "", item?.presentation || "");
+//       if (seen.has(key)) return false;
+//       seen.add(key);
+//       return true;
+//     });
+//   }, [order]);
+
+//   const selectedDocTypeKeys = useMemo(() => {
+//     if (selectedDocTypes.includes("ALL_DOCS")) {
+//       return DOC_TYPES.map((d) => d.key);
+//     }
+//     return selectedDocTypes;
+//   }, [selectedDocTypes]);
+
+//   const selectedProductKeys = useMemo(() => {
+//     if (selectedProducts.includes("ALL_PRODUCTS")) {
+//       return uniqueOrderProducts.map((item) => makeKey(item.product, item.presentation));
+//     }
+//     return selectedProducts;
+//   }, [selectedProducts, uniqueOrderProducts]);
+//   // END MAR/31
+
+//   // Load order (fresh)
 //   useEffect(() => {
 //     loadOrder();
+//     // eslint-disable-next-line react-hooks/exhaustive-deps
 //   }, [orderId]);
 
 //   async function loadOrder() {
-//     setLoading(true);
-//     setErr("");
 //     try {
 //       const res = await axios.get(`${API}/orders/${orderId}`);
 //       setOrder(res.data);
 //     } catch (e) {
-//       console.error("load order error", e);
-//       setErr("No se pudo cargar la orden.");
-//     } finally {
-//       setLoading(false);
+//       console.error("Failed to fetch order details:", e);
 //     }
 //   }
 
+//   // Product image CSV
 //   useEffect(() => {
 //     const csvUrl =
 //       "https://docs.google.com/spreadsheets/d/e/2PACX-1vQJ3DHshfkMqlCrOlbh8DT_KYbLopkDOt5l4pdBldFqBgzuxGj0LMkaLxPpqevV7s6sUjk1Ock7d-M8/pub?gid=21868348&single=true&output=csv";
@@ -1532,13 +1253,10 @@ export default function OrderTrackDetails() {
 //             const map = {};
 //             data.forEach((row) => {
 //               const name = row.NOMBRE_PRODUCTO || "";
-
 //               const peso = (row.PESO_PRODUCTO || "").toString().trim();
 //               const unidad = (row.UNIDAD_MEDICION || "").toString().trim();
-
 //               const presNoSpace = `${peso}${unidad}`;
 //               const presWithSpace = `${peso} ${unidad}`.trim();
-
 //               const img =
 //                 row.IMAGE_URL ||
 //                 row.IMAGE ||
@@ -1548,13 +1266,10 @@ export default function OrderTrackDetails() {
 //                 row.PHOTO ||
 //                 row.URL_IMAGEN ||
 //                 "";
-
 //               if (!name || !img) return;
-
 //               map[makeKey(name, presNoSpace)] = img;
 //               map[makeKey(name, presWithSpace)] = img;
 //             });
-
 //             setImageLookup(map);
 //           },
 //         });
@@ -1562,46 +1277,161 @@ export default function OrderTrackDetails() {
 //       .catch((err) => console.error("Error fetching product image CSV:", err));
 //   }, []);
 
+//   // NEW MAR/31
+//   useEffect(() => {
+//     if (!isPreparingOrLater) return;
+//     if (docsLoaded) return;
+
+//     const cacheKey = "gis_inventory_docs_v1";
+
+//     const cached = sessionStorage.getItem(cacheKey);
+//     if (cached) {
+//       try {
+//         const parsed = JSON.parse(cached);
+//         setDocLookup(parsed || {});
+//         setDocsLoaded(true);
+//         return;
+//       } catch {
+//         sessionStorage.removeItem(cacheKey);
+//       }
+//     }
+
+//     setDocsLoading(true);
+//     setDocsErr("");
+
+//     axios
+//       .get(INVENTARIO_BASE_CSV_URL)
+//       .then((response) => {
+//         Papa.parse(response.data, {
+//           header: true,
+//           skipEmptyLines: true,
+//           complete: ({ data }) => {
+//             const map = {};
+
+//             data.forEach((row) => {
+//               const name = row.NOMBRE_PRODUCTO || "";
+//               const peso = (row.PESO_PRODUCTO || "").toString().trim();
+//               const unidad = (row.UNIDAD_MEDICION || "").toString().trim();
+
+//               const presNoSpace = `${peso}${unidad}`;
+//               const presWithSpace = `${peso} ${unidad}`.trim();
+
+//               const docs = {
+//                 FICHA_TECNICA_URL: normalizeUrl(row.FICHA_TECNICA_URL),
+//                 HOJA_DE_SEGURIDAD_URL: normalizeUrl(row.HOJA_DE_SEGURIDAD_URL),
+//                 CERTIFICADO_OMRI_URL: normalizeUrl(row.CERTIFICADO_OMRI_URL),
+//                 CERTIFICADO_DE_ANALISIS_URL: normalizeUrl(row.CERTIFICADO_DE_ANALISIS_URL),
+//               };
+
+//               if (!name) return;
+
+//               map[makeKey(name, presNoSpace)] = docs;
+//               map[makeKey(name, presWithSpace)] = docs;
+//             });
+
+//             setDocLookup(map);
+//             setDocsLoaded(true);
+//             sessionStorage.setItem(cacheKey, JSON.stringify(map));
+//           },
+//         });
+//       })
+//       .catch((err) => {
+//         console.error("Error fetching inventory docs CSV:", err);
+//         setDocsErr("No se pudieron cargar los documentos del producto.");
+//       })
+//       .finally(() => {
+//         setDocsLoading(false);
+//       });
+//   }, [isPreparingOrLater, docsLoaded]);
+//   // END MAR/31
+
 //   const getItemImage = (item) => {
 //     const prod = item?.product || "";
 //     const pres = item?.presentation || "";
 
 //     const k1 = makeKey(prod, pres);
-//     const k2 = makeKey(prod, String(pres).replace(/\s+/g, "")); // no spaces
-//     const k3 = makeKey(prod, String(pres).replace(/\s*/g, " ")); // single space
+//     const k2 = makeKey(prod, String(pres).replace(/\s+/g, ""));
+//     const k3 = makeKey(prod, String(pres).replace(/\s*/g, " "));
 
 //     const url = imageLookup[k1] || imageLookup[k2] || imageLookup[k3];
-
-//     if (!url) {
-//       console.debug("[image miss]", { k1, k2, k3, prod, pres });
-//     }
+//     if (!url) console.debug("[image miss]", { k1, k2, k3, prod, pres });
 
 //     return url && url.length > 0 ? url : fallbackImg;
 //   };
+
+//   // NEW MAR/31
+//   const toggleDocType = (key) => {
+//     setSelectedDocTypes((prev) => {
+//       if (key === "ALL_DOCS") {
+//         return prev.includes("ALL_DOCS") ? [] : ["ALL_DOCS"];
+//       }
+
+//       const withoutAll = prev.filter((x) => x !== "ALL_DOCS");
+//       return withoutAll.includes(key)
+//         ? withoutAll.filter((x) => x !== key)
+//         : [...withoutAll, key];
+//     });
+//   };
+
+//   const toggleProduct = (key) => {
+//     setSelectedProducts((prev) => {
+//       if (key === "ALL_PRODUCTS") {
+//         return prev.includes("ALL_PRODUCTS") ? [] : ["ALL_PRODUCTS"];
+//       }
+
+//       const withoutAll = prev.filter((x) => x !== "ALL_PRODUCTS");
+//       return withoutAll.includes(key)
+//         ? withoutAll.filter((x) => x !== key)
+//         : [...withoutAll, key];
+//     });
+//   };
+
+//   const getDocsForItem = (item) => {
+//     const k1 = makeKey(item?.product || "", item?.presentation || "");
+//     const k2 = makeKey(item?.product || "", String(item?.presentation || "").replace(/\s+/g, ""));
+//     const k3 = makeKey(item?.product || "", String(item?.presentation || "").replace(/\s*/g, " "));
+//     return docLookup[k1] || docLookup[k2] || docLookup[k3] || null;
+//   };
+//   // END MAR/31
 
 //   const labels = [
 //     "Pedido \n Realizado",
 //     "Evidencia \n de Pago",
 //     "Pago \n Verificado",
 //     "Preparando \n Pedido",
-//     "Pedido \n Listo",
+//     "Etiqueta \n Generada",
+//     // "Pedido \n Listo",
 //     "Pedido \n Entregado",
 //   ];
 
-//   const getCurrentPosition = (status) => {
-//     if (!status) return 0;
-//     const s = status.toLowerCase();
-//     if (s.includes("realizado")) return 0;
-//     if (s.includes("evidencia")) return 1;
-//     if (s.includes("verificado")) return 2;
-//     if (s.includes("etiqueta")) return 3;
-//     if (s.includes("listo")) return 4;
-//     if (s.includes("entregado")) return 5;
-//     return 0;
-//   };
-
 //   const ship = order?.shippingInfo || {};
 //   const bill = order?.billingInfo || {};
+
+//   // ⬇️ Helpers para "Recoger en Matriz"
+//   const isPickup = (() => {
+//     const s = order?.shippingInfo;
+//     if (typeof s === "string") return s.toLowerCase().includes("recoger");
+//     if (s && typeof s === "object" && s.method) {
+//       return String(s.method).toLowerCase().includes("recoger");
+//     }
+//     return false;
+//   })();
+  
+//   const pickup = order?.pickupDetails || {};
+//   const pickupDateLabel = pickup?.date
+//     ? new Date(`${pickup.date}T00:00:00`).toLocaleDateString("es-MX", {
+//       day: "2-digit",
+//       month: "short",
+//       year: "numeric",
+//     })
+//     : "No especificada";
+//   const pickupTimeLabel = pickup?.time || "No especificada";
+
+//   // ⬇️ Facturación: banderas robustas
+//   const wantsInvoice = !!order?.requestBill;
+//   const hasBillingInfo =
+//     bill && typeof bill === "object" && Object.keys(bill).some((k) => (bill?.[k] ?? "") !== "");
+  
 
 //   const generateInvoice = () => {
 //     if (!order) return;
@@ -1618,7 +1448,7 @@ export default function OrderTrackDetails() {
 
 //     doc.setFontSize(11);
 //     doc.setFont("helvetica", "normal");
-//     doc.text(`Folio Fiscal: e375b3c8-564a-4fb-9880-2dc5793e8da9`, 63, 50);
+//     doc.text(`Folio Fiscal: e375b3c8-564a-4fbf-9880-2dc5793e8da9`, 63, 50);
 //     doc.text(`601 GENERAL DE LEY DE LAS PERSONAS MORALES`, 60, 55);
 
 //     doc.setFontSize(10);
@@ -1756,18 +1586,136 @@ export default function OrderTrackDetails() {
 //       .catch((err) => console.error("Error al subir la factura:", err));
 //   };
 
-//   // here aug 16
-//   const updateOrderStatus = async (id, status) => {
+//   // ===== Upload Evidence (user flow with your original UI) =====
+//   async function uploadEvidence() {
+//     // modif may04
+//     if (!evidenceFiles || evidenceFiles.length === 0) {
+//       alert("Seleccione al menos un archivo.");
+//       return;
+//     }
+  
+//     setUploadErr("");
+//     setUploadOk("");
+//     setUploadBusy(true);
+//     setUploadProgress(0);
+  
 //     try {
-//       await fetch(`${API}/order/${id}/status`, {
+//       const form = new FormData();
+//       evidenceFiles.forEach((file) => form.append("paymentImages", file));
+  
+//       // MODIF MAY04
+//       await axios.post(
+//         `${API}/orders/${orderId}/evidence/payment/upload`,
+//         form,
+//         {
+//           onUploadProgress: (pe) => {
+//             if (!pe.total) return;
+//             const progress = Math.round((pe.loaded / pe.total) * 100);
+//             setUploadProgress(progress);
+//           },
+//         }
+//       );
+
+//         // new jun08
+//         await axios.post(
+//           `${API}/orders/${orderId}/evidence/mark-payment`,
+//           {
+//             files: [{
+//               key: "evidence-uploaded",
+//               filename: "payment-evidence"
+//             }]
+//           }
+//         );
+  
+//       // update status
+//       await fetch(`${API}/order/${orderId}/status`, {
 //         method: "PATCH",
 //         headers: { "Content-Type": "application/json" },
-//         body: JSON.stringify({ orderStatus: status }),
+//         body: JSON.stringify({ orderStatus: "Evidencia Subida" }),
 //       });
+  
+//       setUploadOk("¡Evidencias subidas con éxito!");
+//       setEvidenceFiles([]);
+//       await loadOrder();
+  
 //     } catch (e) {
-//       console.error("Failed to update order status on server:", e);
+//       console.error("Error:", e);
+//       setUploadErr("No se pudo subir la evidencia.");
+//     } finally {
+//       setUploadBusy(false);
+//       setTimeout(() => setUploadProgress(0), 800);
 //     }
-//   };
+//   }
+
+//   async function downloadSelectedDocs() {
+//     if (!selectedDocTypeKeys.length) {
+//       alert("Selecciona al menos un tipo de documento.");
+//       return;
+//     }
+  
+//     if (!selectedProductKeys.length) {
+//       alert("Selecciona al menos un producto.");
+//       return;
+//     }
+  
+//     const chosenItems = uniqueOrderProducts.filter((item) =>
+//       selectedProductKeys.includes(makeKey(item.product, item.presentation))
+//     );
+  
+//     const files = [];
+  
+//     for (const item of chosenItems) {
+//       const docs = getDocsForItem(item);
+//       if (!docs) continue;
+  
+//       for (const docKey of selectedDocTypeKeys) {
+//         const docObj = docs?.[docKey];
+  
+//         if (!docObj || !docObj.fileId) {
+//           console.warn("⚠️ Invalid file skipped:", docObj);
+//           continue;
+//         }
+  
+//         const cleanDocName = docKey.replace(/_URL$/, "").toLowerCase();
+//         const safeBaseName = `${item.product}_${cleanDocName}`
+//           .replace(/[^\w\-]+/g, "_")
+//           .replace(/^_+|_+$/g, "");
+  
+//         files.push({
+//           fileId: docObj.fileId,
+//           name: `${safeBaseName}.pdf`,
+//         });
+//       }
+//     }
+  
+//     if (!files.length) {
+//       alert("No encontramos documentos disponibles.");
+//       return;
+//     }
+  
+//     try {
+//       // ✅ ALWAYS use ZIP (fixes iPhone + Chrome QUIC error)
+//       const res = await axios.post(
+//         `${API}/download-product-docs`,
+//         { files },
+//         {
+//           responseType: "blob",
+//         }
+//       );
+  
+//       // iOS PWA fix
+//       const blobUrl = window.URL.createObjectURL(res.data);
+//       window.open(blobUrl);
+  
+//       // Desktop fallback (also triggers download)
+//       saveAs(res.data, `documentos_pedido_${orderId}.zip`);
+  
+//     } catch (err) {
+//       console.error(err);
+//       alert("Error descargando documentos.");
+//     }
+//   }
+
 
 //   if (!order) return <p>Cargando detalles del pedido...</p>;
 
@@ -1784,8 +1732,9 @@ export default function OrderTrackDetails() {
 //     userEmail === "mj_albanes@kangaroocacti.com" || getCurrentPosition(order.orderStatus) >= 2;
 
 //   return (
-//     <body className="body-BG-Gradient">
-//       <div className="loginLogo-ParentDiv">
+//     <body className="app-shell body-BG-Gradient">
+
+//       <div className="app-header">
 //         <img
 //           className="secondaryPages-GISLogo"
 //           src={logoImage}
@@ -1796,7 +1745,11 @@ export default function OrderTrackDetails() {
 //         />
 //       </div>
 
-//       <div className="orderTracker-LimitedScroll">
+//       <div className="app-main">
+
+//       <div>
+//       <div className="stickyTopSection">
+
 //         <div className="edit-titleIcon-Div">
 //           <label className="editAddress-headerLabel">Rastrea tu orden</label>
 //           <img src={pedidoIcon} alt="Pedido" width="35" height="35" />
@@ -1813,6 +1766,167 @@ export default function OrderTrackDetails() {
 //             })}
 //           </label>
 //         </div>
+//         </div>
+
+//         {isPreparingOrLater && (
+//           <div className="orderFiles-Div" style={{ marginTop: 10 }}>
+//             <label className="orderNumber-Label">DOCUMENTOS DEL PRODUCTO</label>
+
+//             <div className="selectFilesAndProducts-Div" style={{ display: "grid", gap: 10, marginTop: 10}}>
+//               {/* Dropdown documentos */}
+//               <div style={{ position: "relative" }}>
+//                 <button
+//                   type="button"
+//                   className="selectFilesDropdown-Btn"
+//                   style={{ width: "100%", maxWidth: 250, marginLeft: "8.5%", marginTop: "6%", fontStyle: "italic", color: "gray", fontWeight:"normal", textAlign:"left", paddingLeft:"5%"  }}
+//                   onClick={() => setDocDropdownOpen((v) => !v)}
+//                 >
+//                   Seleccionar documentos ▼
+//                 </button>
+
+//                 {docDropdownOpen && (
+//                   <div
+//                     style={{
+//                       marginTop: 8,
+//                       marginLeft: "8.5%",
+//                       background: "#fff",
+//                       border: "1px solid #ddd",
+//                       borderRadius: 8,
+//                       padding: 10,
+//                       boxShadow: "0 6px 18px rgba(0,0,0,0.12)",
+//                       zIndex: 20,
+//                       position: "relative",
+//                       width: "100%",
+//                       maxWidth: 250,
+
+//                     }}
+//                   >
+//                     <label style={{ display: "block", marginBottom: 8,  }}>
+//                       <input
+//                         type="checkbox"
+//                         checked={selectedDocTypes.includes("ALL_DOCS")}
+//                         onChange={() => toggleDocType("ALL_DOCS")}
+//                       />{" "}
+//                       Descargar todos
+//                     </label>
+
+//                     {DOC_TYPES.map((doc) => (
+//                       <label key={doc.key} style={{ display: "block", marginBottom: 8 }}>
+//                         <input
+//                           type="checkbox"
+//                           checked={
+//                             selectedDocTypes.includes("ALL_DOCS") ||
+//                             selectedDocTypes.includes(doc.key)
+//                           }
+//                           onChange={() => toggleDocType(doc.key)}
+//                         />{" "}
+//                         {doc.label}
+//                       </label>
+//                     ))}
+//                   </div>
+//                 )}
+//               </div>
+
+//               {/* Dropdown productos */}
+//               <div style={{ position: "relative" }}>
+//                 <button
+//                   type="button"
+//                   className="selectFilesDropdown-Btn"
+//                   style={{ width: "100%", maxWidth: 250, marginLeft: "8.5%", marginTop: "4%", fontStyle: "italic", color: "gray", fontWeight:"normal", textAlign:"left", paddingLeft:"5%" }}
+//                   onClick={() => setProductDropdownOpen((v) => !v)}
+//                 >
+//                   Seleccionar productos  ▼
+//                 </button>
+
+//                 {productDropdownOpen && (
+//                   <div
+//                     style={{
+//                       marginTop: 8,
+//                       marginLeft: "8.5%",
+//                       background: "#fff",
+//                       border: "1px solid #ddd",
+//                       borderRadius: 8,
+//                       padding: 10,
+//                       boxShadow: "0 6px 18px rgba(0,0,0,0.12)",
+//                       zIndex: 20,
+//                       position: "relative",
+//                       width: "100%",
+//                       maxWidth: 250,
+//                     }}
+//                   >
+//                     <label style={{ display: "block", marginBottom: 8 }}>
+//                       <input
+//                         type="checkbox"
+//                         checked={selectedProducts.includes("ALL_PRODUCTS")}
+//                         onChange={() => toggleProduct("ALL_PRODUCTS")}
+//                       />{" "}
+//                       Todos los productos
+//                     </label>
+
+//                     {uniqueOrderProducts.map((item, idx) => {
+//                       const key = makeKey(item.product, item.presentation);
+//                       return (
+//                         <label key={`${key}-${idx}`} style={{ display: "block", marginBottom: 8 }}>
+//                           <input
+//                             type="checkbox"
+//                             checked={
+//                               selectedProducts.includes("ALL_PRODUCTS") ||
+//                               selectedProducts.includes(key)
+//                             }
+//                             onChange={() => toggleProduct(key)}
+//                           />{" "}
+//                           {item.product} {item.presentation ? `(${item.presentation})` : ""}
+//                         </label>
+//                       );
+//                     })}
+//                   </div>
+//                 )}
+//               </div>
+
+//               <button
+//                 type="button"
+//                 className="uploadPaymentEvidence-Btn"
+//                 style={{ width: "100%", maxWidth: 130, marginLeft: 145, marginTop: "4%" }}
+//                 onClick={downloadSelectedDocs}
+//                 disabled={docsLoading || !docsLoaded}
+//               >
+//                 {docsLoading ? "Cargando..." : "Descargar"}
+//               </button>
+
+//               {docsErr && (
+//                 <div style={{ color: "#b00", fontSize: 12 }}>{docsErr}</div>
+//               )}
+//             </div>
+//           </div>
+//         )}
+
+//          {/* ✅ Show tracking number only when delivered and present */}
+//          {order?.orderStatus === "Pedido Entregado" && (
+//           <div className="orderNumberAndDate-Div">
+//             <div className="trackingNumber-Div" style={{ marginTop: 4, marginLeft: 1}}>
+//               <span className="orderDate-Label" style={{ fontWeight: 600 }}>
+//                 No. de rastreo:
+//               </span>{" "}
+//               <span className="orderDate-Label">
+//                 {order?.trackingNumber || "No disponible"}
+//               </span>
+//             </div>
+
+//             <div className="trackingNumber-Div" style={{ marginTop: 4, marginLeft: 1 }}>
+//             <span className="orderDate-Label" style={{ fontWeight: 600 }}>
+//               Fecha Entrega:
+//             </span>{" "}
+//             <span className="orderDate-Label">
+//               {new Date(order.deliveryDate).toLocaleDateString("es-MX", {
+//                 day: "2-digit",
+//                 month: "short",
+//                 year: "numeric",
+//               })}
+//             </span>
+//             </div>
+//           </div>
+//           )}
+        
 
 //         <div style={{ margin: "20px", padding: "20px" }}>
 //           <ProgressBar
@@ -1844,7 +1958,7 @@ export default function OrderTrackDetails() {
 //           </ProgressBar>
 //         </div>
 
-//         <div className="orderTracker-Scroll">
+//         <div>
 //           <div className="orderNumberAndDate-Div">
 //             <label className="orderNumber-Label">DESCRIPCIÓN DEL PEDIDO</label>
 //             {(order.items || []).map((item, idx) => (
@@ -1877,74 +1991,147 @@ export default function OrderTrackDetails() {
 //           {/* SHIPPING */}
 //           <div className="orderNumberAndDate-Div">
 //             <label className="orderNumber-Label">DIRECCIÓN DE ENVÍO</label>
-//             <div className="shippingAddress-Div">
-//               <label className="orderDate-Label">
-//                 {sCalle} #{sExt} Int.{sInt}
-//               </label>
-//               <label className="orderDate-Label">Col. {sCol}</label>
-//               <label className="orderDate-Label">
-//                 {sCiudad}, {sEstado}
-//               </label>
-//               <label className="orderDate-Label">C.P. {sCP}</label>
-//             </div>
+
+//             {isPickup ? (
+//               <div className="shippingAddress-Div">
+//                 <label className="orderDate-Label" style={{ fontWeight: 700 }}>
+//                   Pedido será recogido en matriz
+//                 </label>
+//                 <label className="orderDate-Label">
+//                   Fecha de recolección: {pickupDateLabel}
+//                 </label>
+//                 <label className="orderDate-Label">
+//                   Hora de recolección: {pickupTimeLabel}
+//                 </label>
+//               </div>
+//             ) : (
+//               <div className="shippingAddress-Div">
+//                 <label className="orderDate-Label">
+//                   {sCalle} #{sExt} Int.{sInt}
+//                 </label>
+//                 <label className="orderDate-Label">Col. {sCol}</label>
+//                 <label className="orderDate-Label">
+//                   {sCiudad}, {sEstado}
+//                 </label>
+//                 <label className="orderDate-Label">C.P. {sCP}</label>
+//               </div>
+//             )}
 //           </div>
 
 //           {/* BILLING */}
 //           <div className="orderTrack-BillingDiv">
 //             <label className="orderNumber-Label">DATOS DE FACTURACIÓN</label>
+
 //             <div className="shippingAddress-Div">
-//               <label className="orderDate-Label">{order?.billingInfo?.razonSocial || ""}</label>
-//               <label className="orderDate-Label">{order?.billingInfo?.rfcEmpresa || ""}</label>
-//               <label className="orderDate-Label">
-//                 {(order?.billingInfo?.calleFiscal || "")} #{order?.billingInfo?.exteriorFiscal || ""} Int.
-//                 {order?.billingInfo?.interiorFiscal || ""}
-//               </label>
-//               <label className="orderDate-Label">Col. {order?.billingInfo?.coloniaFiscal || ""}</label>
-//               <label className="orderDate-Label">
-//                 {(order?.billingInfo?.ciudadFiscal || "")}, {(order?.billingInfo?.estadoFiscal || "")}
-//               </label>
-//               <label className="orderDate-Label">C.P. {order?.billingInfo?.cpFiscal || ""}</label>
-//             </div>
-
-//             {/* Gate “Solicitar Factura” by status >= “Pago Verificado” */}
-//             <div className="requestBill-Div">
-//               <button
-//                 className="submitOrder-Btn"
-//                 type="button"
-//                 onClick={generateInvoice}
-//                 disabled={!canRequestInvoice}
-//                 title={!canRequestInvoice ? "Disponible cuando el pago sea verificado" : ""}
-//               >
-//                 Solicitar<br />Factura
-//               </button>
-
-//               {!canRequestInvoice && (
-//                 <div style={{ fontSize: 10, color: "#b00", marginTop: 6 }}>
-//                   Esta opción se habilita <br />cuando el pago se <br />verifique.
-//                 </div>
+//               {!wantsInvoice ? (
+//                 // Caso 1: el cliente NO solicitó factura
+//                 <label className="orderDate-Label" style={{ fontStyle: "italic" }}>
+//                   Factura no solicitada
+//                 </label>
+//               ) : hasBillingInfo ? (
+//                 // Caso 2: sí solicitó y SÍ hay datos
+//                 <>
+//                   <label className="orderDate-Label">{bill.razonSocial || ""}</label>
+//                   <label className="orderDate-Label">{bill.rfcEmpresa || ""}</label>
+//                   <label className="orderDate-Label">
+//                     {(bill.calleFiscal || "")} #{bill.exteriorFiscal || ""} Int.{bill.interiorFiscal || ""}
+//                   </label>
+//                   <label className="orderDate-Label">Col. {bill.coloniaFiscal || ""}</label>
+//                   <label className="orderDate-Label">
+//                     {(bill.ciudadFiscal || "")}, {(bill.estadoFiscal || "")}
+//                   </label>
+//                   <label className="orderDate-Label">C.P. {bill.cpFiscal || ""}</label>
+//                 </>
+//               ) : (
+//                 // Caso 3: sí solicitó pero no hay datos disponibles (robustez)
+//                 <label className="orderDate-Label" style={{ fontStyle: "italic" }}>
+//                   Datos de facturación no disponibles
+//                 </label>
 //               )}
 //             </div>
 //           </div>
 
-//           {/* ===== Evidencia de Pago (Usuario) ===== */}
-//           <div className="deliveryDets-AddressDiv">
-//             <div className="headerEditIcon-Div">
-//               <label className="newUserData-Label">Evidencia de Pago</label>
+//           {/* ===== SUBIR EVIDENCIA (tu UI original, pero con el nuevo endpoint) ===== */}
+//           <div className="orderTracker-UploadEvidenceDiv">
+//             <label className="orderNumber-Label">SUBIR EVIDENCIA DE PAGO</label>
+
+//             <div className="file-upload-wrapper">
+//               <label htmlFor="evidenceFile" className="custom-file-upload">
+//                 Elegir archivo
+//               </label>
+//               <input
+//                 id="evidenceFile"
+//                 type="file"
+//                 accept="image/*,application/pdf"
+//                 multiple
+//                 onChange={(e) => {
+//                   const files = Array.from(e.target.files || []);
+
+//                   // 🚫 Limit to 3 files
+//                   if (files.length > 3) {
+//                     alert("Máximo 3 archivos.");
+//                     return;
+//                   }
+
+//                   // 🚫 Validate size per file (IMPORTANT for iPhone)
+//                   const oversized = files.find(f => f.size > 8 * 1024 * 1024); // 8MB safer for mobile
+//                   if (oversized) {
+//                     alert("Cada archivo debe ser menor a 8MB.");
+//                     return;
+//                   }
+
+//                   setEvidenceFiles(files);
+//                 }}
+//                 style={{ display: "none" }}
+//               />
+//               <div className="file-preview-container">
+//                 {evidenceFiles.length > 0 ? (
+//                   evidenceFiles.map((file, idx) => {
+//                     const isImage = file.type.startsWith("image/");
+
+//                     return (
+//                       <div key={idx} className="file-preview-item">
+//                         {isImage ? (
+//                           <img
+//                             src={URL.createObjectURL(file)}
+//                             alt={file.name}
+//                             className="file-preview-img"
+//                           />
+//                         ) : (
+//                           <div className="file-preview-pdf">
+//                             📄 {file.name}
+//                           </div>
+//                         )}
+//                       </div>
+//                     );
+//                   })
+//                 ) : (
+//                   <span className="file-selected-text">
+//                     Ningún archivo seleccionado
+//                   </span>
+//                 )}
+//               </div>
+
 //             </div>
 
-//             <PaymentEvidenceUploader
-//               orderId={orderId}
-//               onUploaded={loadOrder}
-//               existing={order?.evidenceFileExt}
-//             />
+//             <button
+//               className="uploadPaymentEvidence-Btn"
+//               type="button"
+//               onClick={uploadEvidence}
+//               disabled={!evidenceFiles.length || uploadBusy}
+//               title={!evidenceFiles ? "Selecciona un archivo primero" : ""}
+//             >
+//               {uploadBusy ? `Subiendo... ${uploadProgress || 0}%` : <>Subir <br />Evidencia</>}
+//             </button>
 
-//             {loading && <div style={{ fontSize: 12, color: "#666" }}>Cargando...</div>}
-//             {err && <div style={{ fontSize: 12, color: "#b00" }}>{err}</div>}
+//             {uploadErr && <div style={{ color: "#b00", marginTop: 8, fontSize: 12 }}>{uploadErr}</div>}
+//             {uploadOk && <div style={{ color: "#2a7a2a", marginTop: 8, fontSize: 12 }}>{uploadOk}</div>}
 //           </div>
 //         </div>
 //       </div>
+//       </div>
 
-//       <div className="footerMenuDiv">
+//       <div className="app-footer footerMenuDiv">
 //         <div className="footerHolder">
 //           <div className="footerIcon-NameDiv" onClick={() => navigate("/userHome")}>
 //             <FontAwesomeIcon icon={faHouse} className="footerIcons" />
@@ -1964,115 +2151,4 @@ export default function OrderTrackDetails() {
 //   );
 // }
 
-// /* ===== Helper component: PaymentEvidenceUploader (inline) ===== */
-// function PaymentEvidenceUploader({ orderId, onUploaded, existing }) {
-//   const inputRef = useRef(null);
-//   const [busy, setBusy] = useState(false);
-//   const [progress, setProgress] = useState(0);
-//   const [msg, setMsg] = useState("");
-//   const [error, setError] = useState("");
 
-//   function openPicker(e) {
-//     e?.preventDefault?.();
-//     e?.stopPropagation?.();
-//     inputRef.current?.click();
-//   }
-
-//   async function onFileChange(e) {
-//     const file = e.target.files?.[0];
-//     e.target.value = ""; // allow picking same file twice
-//     if (!file) return;
-
-//     const allowed = /^image\/|application\/pdf$/i.test(file.type);
-//     if (!allowed) {
-//       setError("Formato no permitido. Sube imagen o PDF.");
-//       return;
-//     }
-//     if (file.size > 25 * 1024 * 1024) {
-//       setError("Archivo excede 25MB.");
-//       return;
-//     }
-
-//     setError("");
-//     setMsg("");
-//     setBusy(true);
-//     setProgress(0);
-
-//     try {
-//       const form = new FormData();
-//       form.append("file", file);
-
-//       await axios.post(`${API}/orders/${orderId}/evidence/payment`, form, {
-//         onUploadProgress: (pe) => {
-//           if (!pe.total) return;
-//           setProgress(Math.round((pe.loaded / pe.total) * 100));
-//         },
-//       });
-
-//       setMsg("¡Evidencia subida con éxito!");
-//       onUploaded?.();
-//     } catch (err) {
-//       console.error("upload error", err);
-//       setError(err?.response?.data?.error || err.message || "Error al subir evidencia.");
-//     } finally {
-//       setBusy(false);
-//       setTimeout(() => setProgress(0), 800);
-//     }
-//   }
-
-//   const evidenceUrl = `${API}/orders/${orderId}/evidence/payment`;
-//   const isImg = existing && /^image\//i.test(existing.mimetype || "");
-
-//   return (
-//     <div className="existingQuote-Div" style={{ display: "grid", gap: 10 }}>
-//       {/* Hidden file input */}
-//       <input
-//         ref={inputRef}
-//         type="file"
-//         accept="image/*,application/pdf"
-//         onChange={onFileChange}
-//         style={{ display: "none" }}
-//       />
-
-//       {/* Button to open picker */}
-//       <button
-//         type="button"
-//         className="quoter-AddMoreButton"
-//         onClick={openPicker}
-//         disabled={busy}
-//       >
-//         {busy ? "Subiendo..." : "Subir evidencia"}
-//       </button>
-
-//       {progress > 0 && <div style={{ fontSize: 12 }}>Progreso: {progress}%</div>}
-//       {msg && <div style={{ fontSize: 12, color: "#2a7a2a" }}>{msg}</div>}
-//       {error && <div style={{ fontSize: 12, color: "#b00" }}>{error}</div>}
-
-//       {/* Existing preview/link */}
-//       {existing ? (
-//         <div style={{ marginTop: 8 }}>
-//           <div style={{ fontWeight: 600, marginBottom: 6 }}>Archivo cargado</div>
-//           <a
-//             href={evidenceUrl}
-//             target="_blank"
-//             rel="noreferrer"
-//             style={{ textDecoration: "underline" }}
-//           >
-//             {existing.filename || "Ver evidencia"}
-//           </a>
-//           {isImg && (
-//             <div style={{ marginTop: 8 }}>
-//               <img
-//                 src={evidenceUrl}
-//                 alt="Evidencia de pago"
-//                 style={{ maxWidth: "100%", borderRadius: 8 }}
-//               />
-//             </div>
-//           )}
-//         </div>
-//       ) : (
-//         <div style={{ fontSize: 12, color: "#666" }}>Aún no hay evidencia cargada.</div>
-//       )}
-//     </div>
-//   );
-// }

@@ -1,0 +1,22 @@
+
+
+.gis-admin-footer.footerMenuDiv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:calc(60px + env(safe-area-inset-bottom,0px));padding:0 2px env(safe-area-inset-bottom,0px);align-items:stretch;}
+.gis-admin-footer a{color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-decoration:none;min-width:0;font-family:system-ui,sans-serif;font-size:clamp(8px,2.3vw,11px);font-weight:700;}
+.gis-admin-footer a svg{font-size:21px;height:21px;width:24px;}
+.gis-admin-footer a.active{background:rgba(255,255,255,.15);}
+
+.gis-notification-page{min-height:100vh;min-height:100dvh;padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));color:#29472c;}
+.gis-notification-page header{max-width:720px;margin:0 auto 20px;}
+.gis-notification-page header p{margin:6px 10%;font-size:16px;color:#52674e;}
+.gis-notification-page .sectionHeader-Label{font-family:FiraSans,sans-serif;font-size:30px;color:#8B5E3B;}
+.gis-notification-center{width:90%;max-width:650px;margin:auto;position:relative;z-index:1;}
+.gis-notification-card{background:linear-gradient(135deg,#fff,#f1f4ef);border-radius:14px;padding:18px;margin-bottom:20px;box-shadow:0 5px 15px #0002;overflow-wrap:anywhere;}
+.gis-notification-card h2{font: bold 23px FiraSans,sans-serif;color:#8B5E3B;display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.gis-notification-card h2 svg{color:#0B9444;width:22px;}
+.gis-notification-card p{margin:8px 0;line-height:1.45;}
+.gis-device-status{background:#e5f0df;padding:10px;border-radius:8px;}
+.gis-notification-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0;}
+.gis-notification-center button{border:0;background:#0B9444;color:white;border-radius:10px;padding:12px 8px;min-height:48px;font:bold 18px FiraSans,sans-serif;cursor:pointer;white-space:normal;box-shadow:0 3px 8px #0002;touch-action:manipulation;display:flex;align-items:center;justify-content:center;gap:8px;}
+.gis-notification-center button svg{width:16px;flex-shrink:0;}.gis-notification-actions button:last-child{grid-column:1/-1;background:#075f2b;}.gis-notification-center button:disabled{opacity:.55;cursor:wait;}.gis-notification-center button:active{transform:translateY(1px);}
+.gis-notification-error,.gis-notification-notice{padding:12px;border-radius:8px;font-size:14px;}.gis-notification-error{background:#fff0e8;color:#8a3020;}.gis-notification-notice{background:#e1f1df;color:#075f2b;}
+.gis-notification-inbox article{background:white;border-left:4px solid #0B9444;border-radius:8px;padding:12px;margin:12px 0;}.gis-notification-inbox article.gis-read{border-color:#aab8a6;}.gis-notification-inbox strong{font-family:FiraSans,sans-serif;font-size:21px;}.gis-notification-inbox small{display:block;color:#536451;margin:8px 0;}.gis-notification-inbox summary{cursor:pointer;padding:12px 0;font-size:14px;}.gis-notification-inbox button{font-size:16px;}

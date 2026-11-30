@@ -1,4 +1,5 @@
-// in newOrders.jsx I'd like to add order time as part of the information being displayed for each order. In mongodb, orderDate includes date and time in the following format "2026-03-02T18:22:28.114+00:00". Please include in order div, as local time, right under date 
+
+import AdminFooter from "./AdminFooter";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -384,29 +385,22 @@ export default function NewOrders() {
       </div>
 
       {/* FOOTER */}
-      <div className="footerMenuDiv">
-        <div className="footerHolder">
-          <div className="footerIcon-NameDiv" onClick={goToAdminHome}>
-            <FontAwesomeIcon icon={faHouse} className="footerIcons" />
-            <label className="footerIcon-Name">PRINCIPAL</label>
-          </div>
-
-          <div className="footerIcon-NameDiv" onClick={goToNewOrders}>
-            <FontAwesomeIcon icon={faCartShopping} className="footerIcons" />
-            <label className="footerIcon-Name">ORDENES</label>
-          </div>
-
-          <div className="footerIcon-NameDiv" onClick={goToPackageReady}>
-            <FontAwesomeIcon icon={faCheckToSlot} className="footerIcons" />
-            <label className="footerIcon-Name">ENTREGAR</label>
-          </div>
-        </div>
-      </div>
+      <AdminFooter />
     </body>
   );
 }
 
-// // hey chatgpt, we originally wanted to have a filter to look up for orders placed previously, allowing user to filter by hoy, esta semana, este mes, bimestre, remestre, or todo. However, since this is a fast moving flow (as soon as an order comes in, it should be worked upon), this filter feature is proving to be kind of useless, more because it sort of "hides" orders that might have been placed overnight. Help me correctly remove the filter so all existing orders are immediatly displayed, obviouly keeping the order of newest order placed on the top and oldest one on the bottom. Here is my current newOrders.jsx
+
+
+
+
+
+// ----> LAST FUNCTIONAL NOV28/26 @ 18:00 <----
+
+
+
+
+
 // import { useState, useEffect, useMemo } from "react";
 // import { useNavigate } from "react-router-dom";
 // import axios from "axios";
@@ -421,6 +415,8 @@ export default function NewOrders() {
 //   "ventas@greenimportsol.com",
 //   "info@greenimportsol.com",
 //   "majo_test@gmail.com",
+//   "administracion@greenimportsol.com",
+//   "administracion2@greenimportsol.com",
 // ]);
 
 // export default function NewOrders() {
@@ -428,7 +424,6 @@ export default function NewOrders() {
 
 //   const [orders, setOrders] = useState([]);
 //   const [filteredOrders, setFilteredOrders] = useState([]);
-//   const [filter, setFilter] = useState("today");
 //   const [searchName, setSearchName] = useState("");
 
 //   // ===== Client DB (Google Sheets CSV) =====
@@ -450,10 +445,20 @@ export default function NewOrders() {
 //     fetchCSVData();
 //   }, []);
 
+//   // ✅ Auto-refresh orders every 30 seconds
+//   useEffect(() => {
+//     const id = setInterval(() => {
+//       fetchOrders();
+//     }, 30_000);
+
+//     return () => clearInterval(id);
+//     // eslint-disable-next-line react-hooks/exhaustive-deps
+//   }, []);
+
 //   useEffect(() => {
 //     applyFilters();
 //     // eslint-disable-next-line react-hooks/exhaustive-deps
-//   }, [orders, filter, searchName, csvData, namesByEmail]);
+//   }, [orders, searchName, csvData, namesByEmail]);
 
 //   // After orders load/update, fetch missing names from Mongo once per unique email
 //   useEffect(() => {
@@ -562,47 +567,17 @@ export default function NewOrders() {
 //   };
 
 //   const applyFilters = () => {
-//     const now = new Date();
-//     const current = new Date();
-//     const startOfDay = new Date(current.setHours(0, 0, 0, 0));
-
 //     let filtered = [...orders];
 
 //     // Only orders waiting validation: "Evidencia Subida"
 //     filtered = filtered.filter((order) => order.orderStatus === "Evidencia Subida");
 
-//     // Time filter
-//     if (filter !== "all") {
-//       filtered = filtered.filter((order) => {
-//         const orderDate = new Date(order.orderDate);
-//         switch (filter) {
-//           case "today":
-//             return orderDate >= startOfDay;
-//           case "week": {
-//             const startOfWeek = new Date();
-//             startOfWeek.setDate(now.getDate() - now.getDay());
-//             return orderDate >= startOfWeek;
-//           }
-//           case "month":
-//             return (
-//               orderDate.getMonth() === now.getMonth() &&
-//               orderDate.getFullYear() === now.getFullYear()
-//             );
-//           case "bimester": {
-//             const twoMonthsAgo = new Date();
-//             twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-//             return orderDate >= twoMonthsAgo;
-//           }
-//           case "semester": {
-//             const sixMonthsAgo = new Date();
-//             sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-//             return orderDate >= sixMonthsAgo;
-//           }
-//           default:
-//             return true;
-//         }
-//       });
-//     }
+//     // ✅ Always newest first
+//     filtered.sort((a, b) => {
+//       const da = new Date(a.orderDate || a.createdAt || 0).getTime();
+//       const db = new Date(b.orderDate || b.createdAt || 0).getTime();
+//       return db - da;
+//     });
 
 //     // Search by client (name/company/email)
 //     if (searchName) {
@@ -730,6 +705,7 @@ export default function NewOrders() {
 //           )}
 //         </div>
 
+//         {/* Search only */}
 //         <div className="searchFilters-Div">
 //           <input
 //             className="sectionFilter-Client"
@@ -738,70 +714,74 @@ export default function NewOrders() {
 //             value={searchName}
 //             onChange={(e) => setSearchName(e.target.value)}
 //           />
-//           <select
-//             className="sectionFilter-Date"
-//             required
-//             onChange={(e) => setFilter(e.target.value)}
-//             value={filter}
-//           >
-//             <option value="today">Hoy</option>
-//             <option value="week">Esta semana</option>
-//             <option value="month">Este mes</option>
-//             <option value="bimester">Bimestre</option>
-//             <option value="semester">Semestre</option>
-//             <option value="all">Todo</option>
-//           </select>
 //         </div>
 
 //         <ul>
-//         {filteredOrders.map((order) => {
-//           const { finalUSD, finalMXN } = computeDisplayTotals(order);
-//           const displayName = displayForEmail(order.userEmail);
+//           {filteredOrders.map((order) => {
+//             const { finalUSD, finalMXN } = computeDisplayTotals(order);
+//             const displayName = displayForEmail(order.userEmail);
 
-//           const fmtDate = (v) => {
-//             try { return new Date(v).toLocaleDateString("es-MX"); }
-//             catch { return "—"; }
-//           };
+//             const fmtDate = (v) => {
+//               try { return new Date(v).toLocaleDateString("es-MX"); }
+//               catch { return "—"; }
+//             };
 
-//           const isCredit = String(order.paymentOption || "").toLowerCase() === "crédito";
+//             const isCredit = String(order.paymentOption || "").toLowerCase() === "crédito";
 
-//           return (
-//             <li
-//               key={order._id}
-//               onClick={() => navigate(`/newOrders/${order._id}`)}
-//             >
-//               <div className="orderQuickDetails-Div">
-//                 <label className="orderQuick-Label">
-//                   No. {String(order._id).slice(-5)}
-//                 </label>
-
-//                 <label className="orderQuick-Label">
-//                   {order.orderDate
-//                     ? (() => {
-//                         const d = new Date(order.orderDate);
-//                         const day = d.getDate().toString().padStart(2, "0");
-//                         const month = d.toLocaleString("es-MX", { month: "short" });
-//                         const year = d.getFullYear();
-//                         return `${day}/${month}/${year}`;
-//                       })()
-//                     : "Sin fecha"}
-//                 </label>
-
-//                 <label className="orderQuick-Label">
-//                   {displayName}
-//                 </label>
-
-//                 {/* one-liner credit info sitting at bottom */}
-//                 {isCredit && (
-//                   <label style={{marginLeft: "-185%", marginTop: "20%", fontSize: 12, color: "#B91C1C", fontWeight: 600, lineHeight: 1.2,}}>
-//                     Compra a crédito, válido por {Number(order.creditTermDays || 0)} día(s). Vigencia:{" "}
-//                     {order.creditDueDate ? fmtDate(order.creditDueDate) : "—"}
+//             return (
+//               <li
+//                 key={order._id}
+//                 onClick={() => navigate(`/newOrders/${order._id}`)}
+//               >
+//                 <div className="orderQuickDetails-Div">
+//                   <label className="orderQuick-Label">
+//                     No. {String(order._id).slice(-5)}
 //                   </label>
-//                 )}
-//               </div>
-//             </li>
-//           );
-//         })}
+
+//                   <label className="orderQuick-Label">
+//                     {order.orderDate
+//                       ? (() => {
+//                           const d = new Date(order.orderDate);
+//                           const day = d.getDate().toString().padStart(2, "0");
+//                           const month = d.toLocaleString("es-MX", { month: "short" });
+//                           const year = d.getFullYear();
+//                           return `${day}/${month}/${year}`;
+//                         })()
+//                       : "Sin fecha"}
+//                   </label>
+
+//                   <label className="orderQuick-Label">
+//                     {displayName}
+//                   </label>
+
+//                   {/* new apr28 */}
+//                   <label className="orderQuick-Label">
+//                     {order.orderDate
+//                       ? (() => {
+//                           const d = new Date(order.orderDate);
+
+//                           // ⏰ Time (local device time)
+//                           const time = d.toLocaleTimeString("es-MX", {
+//                             hour: "2-digit",
+//                             minute: "2-digit",
+//                             hour12: true,
+//                           });
+//                           return `${time}`;
+//                         })()
+//                       : "Sin fecha"}
+//                   </label> <br></br>
+//                   {/* end apr28 */}
+
+//                   {isCredit && (
+//                     <label style={{ marginLeft: "-185%", marginTop: "20%", fontSize: 12, color: "#B91C1C", fontWeight: 600, lineHeight: 1.2 }}>
+//                       Compra a crédito, válido por {Number(order.creditTermDays || 0)} día(s). Vigencia:{" "}
+//                       {order.creditDueDate ? fmtDate(order.creditDueDate) : "—"}
+//                     </label>
+//                   )}
+//                 </div>
+//               </li>
+//             );
+//           })}
 //         </ul>
 //       </div>
 
@@ -827,3 +807,4 @@ export default function NewOrders() {
 //     </body>
 //   );
 // }
+

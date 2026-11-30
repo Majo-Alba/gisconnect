@@ -1,4 +1,5 @@
-// in packDetails.jx, under the div containing all products and before "elegir archivos", I'd like to add a new div "Observaciones" that is populated by mongodb's field "observations". Here is my current packDetails.jsx
+
+import AdminFooter from "./AdminFooter";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -213,67 +214,7 @@ export default function PackDetails() {
   
     return fromString || fromObject;
   };
-  // MODIF END AUG/05 @ 16:21
 
-  // MODIF AUG/05 @ 16:21
-  // Upload packing images, update status, mark-ready, then finish (don’t release)
-  // const handleMarkAsReady = async () => {
-  //   if (!claimedByMe) {
-  //     alert("Debes tomar el pedido antes de continuar (selecciona tu nombre).");
-  //     return;
-  //   }
-  //   if (!evidenceImages || evidenceImages.length === 0) {
-  //     alert("Selecciona al menos una imagen (hasta 3).");
-  //     return;
-  //   }
-  //   if (!packer || packer === "Encargado") {
-  //     alert("Selecciona el encargado de empaque.");
-  //     return;
-  //   }
-
-  //   setBusy(true);
-  //   setProgress(0);
-  //   setErrMsg("");
-  //   setOkMsg("");
-
-  //   try {
-  //     // 1) Upload evidence (multiple). Backend: upload.array('files', 3)
-  //     const form = new FormData();
-  //     evidenceImages.forEach((file) => form.append("packingImages", file));
-  //     form.append("packerName", packer);
-
-  //     await axios.post(`${API}/orders/${orderId}/evidence/packing`, form, {
-  //       onUploadProgress: (pe) => {
-  //         if (!pe.total) return;
-  //         setProgress(Math.round((pe.loaded / pe.total) * 100));
-  //       },
-  //     });
-
-  //     // 2) Update status to "Preparando Pedido"
-  //     await fetch(`${API}/order/${orderId}/status`, {
-  //       method: "PATCH",
-  //       headers: { "Content-Type": "application/json" },
-  //       body: JSON.stringify({ orderStatus: "Preparando Pedido" }),
-  //     });
-
-  //     // 3) Mark as ready (persists packing.status = "ready")
-  //     try {
-  //       await axios.post(`${API}/orders/${orderId}/mark-ready`, { packer });
-  //     } catch (_) {
-  //       // non-fatal if this fails; status already advanced
-  //     }
-
-  //     finishedRef.current = true; // avoid releasing on leave
-  //     setOkMsg("Evidencia subida. Estado actualizado a 'Preparando Pedido'.");
-  //     navigate("/adminHome");
-  //   } catch (error) {
-  //     console.error("Error during packing upload/status:", error);
-  //     setErrMsg(error?.response?.data?.error || error.message || "Ocurrió un error al procesar el pedido.");
-  //   } finally {
-  //     setBusy(false);
-  //     setTimeout(() => setProgress(0), 800);
-  //   }
-  // };
   const handleMarkAsReady = async () => {
     if (!claimedByMe) {
       alert(
@@ -570,14 +511,6 @@ export default function PackDetails() {
             onClick={handleCancel}
             disabled={busy || !claimedByMe}
             className="packDetails-Btn"
-            // style={{
-            //   marginTop: 8,
-            //   padding: "10px 14px",
-            //   borderRadius: 8,
-            //   background: "#eee",
-            //   border: "1px solid #ccc",
-            //   cursor: busy || !claimedByMe ? "not-allowed" : "pointer",
-            // }}
             title={!claimedByMe ? "Toma el pedido para poder cancelarlo" : "Cancelar y liberar pedido"}
           >
           Cancelar
@@ -600,32 +533,23 @@ export default function PackDetails() {
       </div>
 
       {/* FOOTER MENU */}
-      <div className="footerMenuDiv">
-        <div className="footerHolder">
-          <div className="footerIcon-NameDiv" onClick={goToAdminHome}>
-            <FontAwesomeIcon icon={faHouse} className="footerIcons" />
-            <label className="footerIcon-Name">PRINCIPAL</label>
-          </div>
-
-          <div className="footerIcon-NameDiv" onClick={goToNewOrders}>
-            <FontAwesomeIcon icon={faCartShopping} className="footerIcons" />
-            <label className="footerIcon-Name">ORDENES</label>
-          </div>
-
-          <div className="footerIcon-NameDiv" onClick={goToPackageReady}>
-            <FontAwesomeIcon icon={faCheckToSlot} className="footerIcons" />
-            <label className="footerIcon-Name">ENTREGAR</label>
-          </div>
-        </div>
-      </div>
+      <AdminFooter />
       {/* FOOTER MENU END */}
     </body>
   );
 }
 
-// // Hey chatgpt, going back to pendingPack.jsx and packDetails.jsx, when the packing team gets new orders to pack, they get displayed on pendingPack, where then a packer clicks on any specific order and is sent to this screen (packDetails.jsx), where he (Oswaldo, Santiago, or Mauro) is in charge of getting the order ready. Now we are having the following situation: for some reason, if any of the packers select an order to process, even though he is already working on that order, the order isnstill available for the other packers on pendingPack screen, hence more than one packer could be working on the same order at the same time. How can we avoid having this happening?  
-// // For step 5) Respect the claim in PackDetails (guard + release), this is my current packDetails.jsx. Can you direct edit please?
-// import { useState, useEffect } from "react";
+
+
+
+
+// ----> LAST FUNCTIONAL NOV28/26 @ 18:01 <---
+
+
+
+
+
+// import { useState, useEffect, useCallback, useRef } from "react";
 // import { useParams, useNavigate } from "react-router-dom";
 // import axios from "axios";
 
@@ -652,11 +576,24 @@ export default function PackDetails() {
 //   const [errMsg, setErrMsg] = useState("");
 //   const [okMsg, setOkMsg] = useState("");
 
+//   // Claim state
+//   const [claimState, setClaimState] = useState({
+//     inProgress: false,
+//     claimedBy: "",
+//     status: "idle", // "idle" | "claiming" | "claimed" | "blocked"
+//     message: "",
+//   });
+//   const finishedRef = useRef(false); // set true when marking ready (to avoid releasing on leave)
+//   const claimedByMe = claimState.inProgress && claimState.claimedBy === packer;
+//   const actionsDisabled = !claimedByMe || busy;
+
 //   const goToAdminHome = () => navigate("/adminHome");
 //   const goToNewOrders = () => navigate("/newOrders");
 //   const goToPackageReady = () => navigate("/deliverReady");
 //   const goHomeLogo = () => navigate("/adminHome");
+//   const goToPendingPack = () => navigate("/toPack");
 
+//   // Load order
 //   useEffect(() => {
 //     if (!orderId) return;
 //     axios
@@ -665,11 +602,109 @@ export default function PackDetails() {
 //         const o = res.data;
 //         setOrder(o);
 //         setCheckedItems(new Array((o?.items || []).length).fill(false));
+//         // Show quick info if already taken
+//         if (o?.packing?.status === "in_progress" && o?.packing?.claimedBy) {
+//           setClaimState((s) => ({
+//             ...s,
+//             inProgress: true,
+//             claimedBy: o.packing.claimedBy,
+//             status: "idle",
+//             message: "",
+//           }));
+//         }
 //       })
 //       .catch((err) => console.error("Error loading order:", err));
 //   }, [orderId]);
 
+//   // ---- Claim helpers ----
+//   const claimOrder = useCallback(async (packerName) => {
+//     if (!packerName || packerName === "Encargado") return;
+//     setErrMsg("");
+//     setClaimState((s) => ({ ...s, status: "claiming", message: "" }));
+//     try {
+//       const { data } = await axios.post(`${API}/orders/${orderId}/claim-pack`, { packer: packerName });
+//       const c = data?.order?.packing || {};
+//       setClaimState({
+//         inProgress: c.status === "in_progress",
+//         claimedBy: c.claimedBy || packerName,
+//         status: "claimed",
+//         message: "",
+//       });
+//     } catch (e) {
+//       // 409 → someone else holds it
+//       const msg = e?.response?.data?.error || "No se pudo tomar el pedido.";
+//       setClaimState({
+//         inProgress: false,
+//         claimedBy: "",
+//         status: "blocked",
+//         message: msg,
+//       });
+//     }
+//   }, [orderId]);
+
+//   const releaseOrder = useCallback(async (reason = "leave") => {
+//     if (!orderId || !packer || !claimedByMe) return;
+//     try {
+//       // Use sendBeacon when available to avoid losing the request on unload
+//       const url = `${API}/orders/${orderId}/release-pack`;
+//       const payload = JSON.stringify({ packer, reason });
+//       if (navigator.sendBeacon) {
+//         const blob = new Blob([payload], { type: "application/json" });
+//         navigator.sendBeacon(url, blob);
+//       } else {
+//         await axios.post(url, { packer, reason });
+//       }
+//     } catch {
+//       // ignore release errors
+//     }
+//   }, [orderId, packer, claimedByMe]);
+
+//   // Cancel button: liberate the order and return to pendingPack screen
+//   const handleCancel = async () => {
+//     if (!claimedByMe) {
+//       // If not claimed by me, just go back to pending
+//       goToPendingPack();
+//       return;
+//     }
+//     const ok = window.confirm(
+//       "¿Deseas liberar este pedido para que otros encargados puedan tomarlo?"
+//     );
+//     if (!ok) return;
+//     try {
+//       setBusy(true);
+//       await releaseOrder("cancel");
+//     } finally {
+//     // prevent double-release on unmount
+//     finishedRef.current = true;
+//     setBusy(false);
+//     goToPendingPack();
+//     }
+//   };
+
+//   // When packer is chosen the first time → claim the order
+//   useEffect(() => {
+//     if (!packer || packer === "Encargado") return;
+//     // If already claimed by me, skip
+//     if (claimedByMe) return;
+//     claimOrder(packer);
+//   }, [packer, claimedByMe, claimOrder]);
+
+//   // Release on unmount / navigation / refresh if not finished
+//   useEffect(() => {
+//     const beforeUnload = () => {
+//       if (!finishedRef.current) releaseOrder("unload");
+//     };
+//     window.addEventListener("beforeunload", beforeUnload);
+//     return () => {
+//       window.removeEventListener("beforeunload", beforeUnload);
+//       if (!finishedRef.current) releaseOrder("unmount");
+//       // cleanup blob URLs on unmount
+//       previewUrls.forEach((u) => URL.revokeObjectURL(u));
+//     };
+//   }, [releaseOrder, previewUrls]);
+
 //   const handleCheckboxToggle = (index) => {
+//     if (actionsDisabled) return;
 //     setCheckedItems((prev) => {
 //       const updated = [...prev];
 //       updated[index] = !updated[index];
@@ -678,94 +713,256 @@ export default function PackDetails() {
 //   };
 
 //   // MULTIPLE file input (max 3) — supports camera or gallery
-//   const handleFilesSelected = (e, { source } = {}) => {
+//   const handleFilesSelected = (e) => {
+//     if (actionsDisabled) return;
+
 //     const inputEl = e.target;
 //     const list = inputEl?.files ? Array.from(inputEl.files) : [];
 //     if (list.length === 0) return;
-  
-//     // Some Android/Google Photos picks may have empty type; allow those if they look like images by name.
+
 //     const looksImage = (f) =>
 //       (f.type && f.type.startsWith("image/")) || /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(f.name || "");
-  
 //     const bad = list.find((f) => !looksImage(f) || f.size > 25 * 1024 * 1024);
 //     if (bad) {
 //       alert("Solo imágenes y máximo 25MB por archivo.");
 //       return;
 //     }
-  
+
 //     const merged = [...evidenceImages, ...list].slice(0, 3);
 //     setEvidenceImages(merged);
 //     setErrMsg("");
 //     setOkMsg("");
-  
+
 //     setPreviewUrls((old) => {
 //       old.forEach((u) => URL.revokeObjectURL(u));
 //       return merged.map((f) => URL.createObjectURL(f));
 //     });
-  
-//     // Android quirk: defer clearing the input so it commits the chosen files.
+
 //     setTimeout(() => {
 //       if (inputEl && inputEl.type === "file") inputEl.value = "";
 //     }, 200);
 //   };
 
-//   // Upload packing images to S3-backed endpoint, then mark status
+//   // MODIF AUG/05 @ 16:21
+//   const isPickupOrder = (orderData) => {
+//     const shippingInfo = orderData?.shippingInfo;
+  
+//     const fromString =
+//       typeof shippingInfo === "string" &&
+//       shippingInfo.trim().toLowerCase() === "recoger en matriz";
+  
+//     const fromObject =
+//       !!(
+//         shippingInfo &&
+//         typeof shippingInfo === "object" &&
+//         (
+//           shippingInfo.pickup === true ||
+//           shippingInfo.method === "pickup"
+//         )
+//       );
+  
+//     return fromString || fromObject;
+//   };
+//   // MODIF END AUG/05 @ 16:21
+
+//   // MODIF AUG/05 @ 16:21
+//   // Upload packing images, update status, mark-ready, then finish (don’t release)
+//   // const handleMarkAsReady = async () => {
+//   //   if (!claimedByMe) {
+//   //     alert("Debes tomar el pedido antes de continuar (selecciona tu nombre).");
+//   //     return;
+//   //   }
+//   //   if (!evidenceImages || evidenceImages.length === 0) {
+//   //     alert("Selecciona al menos una imagen (hasta 3).");
+//   //     return;
+//   //   }
+//   //   if (!packer || packer === "Encargado") {
+//   //     alert("Selecciona el encargado de empaque.");
+//   //     return;
+//   //   }
+
+//   //   setBusy(true);
+//   //   setProgress(0);
+//   //   setErrMsg("");
+//   //   setOkMsg("");
+
+//   //   try {
+//   //     // 1) Upload evidence (multiple). Backend: upload.array('files', 3)
+//   //     const form = new FormData();
+//   //     evidenceImages.forEach((file) => form.append("packingImages", file));
+//   //     form.append("packerName", packer);
+
+//   //     await axios.post(`${API}/orders/${orderId}/evidence/packing`, form, {
+//   //       onUploadProgress: (pe) => {
+//   //         if (!pe.total) return;
+//   //         setProgress(Math.round((pe.loaded / pe.total) * 100));
+//   //       },
+//   //     });
+
+//   //     // 2) Update status to "Preparando Pedido"
+//   //     await fetch(`${API}/order/${orderId}/status`, {
+//   //       method: "PATCH",
+//   //       headers: { "Content-Type": "application/json" },
+//   //       body: JSON.stringify({ orderStatus: "Preparando Pedido" }),
+//   //     });
+
+//   //     // 3) Mark as ready (persists packing.status = "ready")
+//   //     try {
+//   //       await axios.post(`${API}/orders/${orderId}/mark-ready`, { packer });
+//   //     } catch (_) {
+//   //       // non-fatal if this fails; status already advanced
+//   //     }
+
+//   //     finishedRef.current = true; // avoid releasing on leave
+//   //     setOkMsg("Evidencia subida. Estado actualizado a 'Preparando Pedido'.");
+//   //     navigate("/adminHome");
+//   //   } catch (error) {
+//   //     console.error("Error during packing upload/status:", error);
+//   //     setErrMsg(error?.response?.data?.error || error.message || "Ocurrió un error al procesar el pedido.");
+//   //   } finally {
+//   //     setBusy(false);
+//   //     setTimeout(() => setProgress(0), 800);
+//   //   }
+//   // };
 //   const handleMarkAsReady = async () => {
-//     if (!evidenceImages || evidenceImages.length === 0) {
-//       alert("Selecciona al menos una imagen (hasta 3).");
+//     if (!claimedByMe) {
+//       alert(
+//         "Debes tomar el pedido antes de continuar (selecciona tu nombre)."
+//       );
 //       return;
 //     }
+  
+//     if (!evidenceImages || evidenceImages.length === 0) {
+//       alert("Selecciona al menos una imagen de empaque (hasta 3).");
+//       return;
+//     }
+  
 //     if (!packer || packer === "Encargado") {
 //       alert("Selecciona el encargado de empaque.");
 //       return;
 //     }
-
+  
 //     setBusy(true);
 //     setProgress(0);
 //     setErrMsg("");
 //     setOkMsg("");
-
+  
 //     try {
-//       // 1) Upload evidence (multiple). Backend: upload.array('files', 3)
+//       /*
+//        * Refresh the order before uploading.
+//        * The label may have been generated from another device after this
+//        * screen was originally opened.
+//        */
+//       const latestOrderResponse = await axios.get(
+//         `${API}/orders/${orderId}`
+//       );
+  
+//       const latestOrder = latestOrderResponse.data;
+//       const pickup = isPickupOrder(latestOrder);
+//       const trackingNumber = String(
+//         latestOrder?.trackingNumber || ""
+//       ).trim();
+  
+//       /*
+//        * Shipping orders cannot advance until the label was generated.
+//        * Pickup orders do not require a tracking number.
+//        */
+//       if (!pickup && !trackingNumber) {
+//         alert(
+//           "Este pedido todavía no tiene etiqueta o número de rastreo. Solicita que Administración genere la etiqueta antes de marcar el paquete como listo."
+//         );
+  
+//         return;
+//       }
+  
+//       // 1. Upload packing evidence.
 //       const form = new FormData();
-//       evidenceImages.forEach((file) => form.append("packingImages", file));
+  
+//       evidenceImages.forEach((file) => {
+//         form.append("packingImages", file);
+//       });
+  
 //       form.append("packerName", packer);
-
-//       await axios.post(`${API}/orders/${orderId}/evidence/packing`, form, {
-//         onUploadProgress: (pe) => {
-//           if (!pe.total) return;
-//           setProgress(Math.round((pe.loaded / pe.total) * 100));
+  
+//       await axios.post(
+//         `${API}/orders/${orderId}/evidence/packing`,
+//         form,
+//         {
+//           onUploadProgress: (progressEvent) => {
+//             if (!progressEvent.total) return;
+  
+//             setProgress(
+//               Math.round(
+//                 (progressEvent.loaded / progressEvent.total) * 100
+//               )
+//             );
+//           },
+//         }
+//       );
+  
+//       /*
+//        * 2. Complete packing and advance the funnel in one backend action.
+//        * The backend validates tracking/pickup again.
+//        */
+//       const readyResponse = await axios.post(
+//         `${API}/orders/${orderId}/mark-ready`,
+//         {
+//           packer,
 //         },
-//       });
-
-//       // 2) Update status to "Preparando Pedido"
-//       await fetch(`${API}/order/${orderId}/status`, {
-//         method: "PATCH",
-//         headers: { "Content-Type": "application/json" },
-//         body: JSON.stringify({ orderStatus: "Preparando Pedido" }),
-//       });
-
-//       setOkMsg("Evidencia subida. Estado actualizado a 'Preparando Pedido'.");
-//       // Optional: refresh order or jump to next screen
-//       // navigate("/deliverReady");
-//       navigate("/adminHome");
+//         {
+//           headers: {
+//             "Content-Type": "application/json",
+//           },
+//           timeout: 30000,
+//         }
+//       );
+  
+//       finishedRef.current = true;
+  
+//       setOkMsg(
+//         readyResponse?.data?.message ||
+//           "Pedido empacado y enviado a Por Entregar."
+//       );
+  
+//       navigate("/deliverReady");
 //     } catch (error) {
-//       console.error("Error during packing upload/status:", error);
-//       setErrMsg(error?.response?.data?.error || error.message || "Ocurrió un error al procesar el pedido.");
+//       console.error(
+//         "Error during packing completion:",
+//         error?.response?.data || error
+//       );
+  
+//       const message =
+//         error?.response?.data?.error ||
+//         error?.response?.data?.message ||
+//         error?.message ||
+//         "Ocurrió un error al procesar el pedido.";
+  
+//       setErrMsg(message);
+//       alert(message);
 //     } finally {
 //       setBusy(false);
-//       setTimeout(() => setProgress(0), 800);
+  
+//       setTimeout(() => {
+//         setProgress(0);
+//       }, 800);
 //     }
 //   };
-
-//   useEffect(() => {
-//     return () => {
-//       // cleanup blob URLs on unmount
-//       previewUrls.forEach((u) => URL.revokeObjectURL(u));
-//     };
-//   }, [previewUrls]);
+//   // MODIF END AUG/05 @ 16:21
 
 //   if (!order) return <p style={{ padding: 20 }}>Cargando pedido...</p>;
+
+//   // mar01
+//   const observationsText =
+//   (order?.observations ??
+//     order?.observacion ??
+//     order?.observaciones ??
+//     "").toString().trim();
+//   // mar01
+
+//   // Simple banner logic
+//   const showBlocked =
+//     claimState.status === "blocked" ||
+//     (claimState.inProgress && claimState.claimedBy && claimState.claimedBy !== packer);
 
 //   return (
 //     <body className="body-BG-Gradient">
@@ -782,6 +979,23 @@ export default function PackDetails() {
 
 //       <label className="sectionHeader-Label">Detalle de Paquete</label>
 
+//       {/* Claim status banner */}
+//       {showBlocked && (
+//         <div style={{ background: "#fde047", color: "#1f2937", padding: "10px 12px", borderRadius: 8, margin: "8px 16px" }}>
+//           {claimState.status === "blocked"
+//             ? (claimState.message || "Este pedido ya fue tomado por otro encargado.")
+//             : `Este pedido está en proceso por: ${claimState.claimedBy}.`}
+//           <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+//             <button onClick={() => navigate(-1)} style={{ padding: "6px 10px", borderRadius: 6 }}>
+//               Volver
+//             </button>
+//             <button onClick={() => navigate("/adminHome")} style={{ padding: "6px 10px", borderRadius: 6 }}>
+//               Ir a Principal
+//             </button>
+//           </div>
+//         </div>
+//       )}
+
 //       <div className="packingManager-Div">
 //         <label className="packer-Label">Empacado por:</label>
 //         <select
@@ -791,13 +1005,15 @@ export default function PackDetails() {
 //           disabled={packer && packer !== "Encargado"}   // 🔒 lock once selected
 //         >
 //           <option value="Encargado">Encargado...</option>
-//           <option value="Osvaldo">Oswaldo</option>
-//           <option value="Santiago">Santiago</option>
+//           <option value="Oswaldo">Oswaldo</option>
+//           <option value="Luis">Luis</option>
 //           <option value="Mauro">Mauro</option>
+//           <option value="Memo">Memo</option>
+//           <option value="Beto">Beto</option>
 //         </select>
 //       </div>
 
-//       <div className="newQuotesScroll-Div">
+//       <div className="newQuotesScroll-Div" style={{ opacity: actionsDisabled ? 0.55 : 1, pointerEvents: actionsDisabled ? "none" : "auto" }}>
 //         {(order.items || []).map((item, index) => (
 //           <div key={index} className="productToggle-Div">
 //             <div className="quoteAndFile-Div">
@@ -825,8 +1041,34 @@ export default function PackDetails() {
 //           </div>
 //         ))}
 
+//         {/* OBSERVACIONES */}
+//         <label className="newUserData-Label" style={{ display: "block", marginBottom: 6, marginTop:"7%", marginLeft:"8%" }}>
+//             Observaciones
+//           </label>
+//         <div
+//           className="packDetails-ObservationsDiv"
+//           style={{
+//             width:"85%",
+//             marginTop: 14,
+//             marginLeft:"7%",
+//             marginBottom:"5%",
+//             padding: "12px 12px",
+//             borderRadius: 10,
+//             background: "rgba(255,255,255,0.65)",
+//             border: "1px solid rgba(0,0,0,0.08)",
+//             boxShadow: "0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19)",
+//           }}
+//         >
+//           {observationsText ? (
+//             <div style={{ fontSize: 13, lineHeight: 1.35, whiteSpace: "pre-wrap" }}>
+//               {observationsText}
+//             </div>
+//           ) : (
+//             <div style={{ fontSize: 12, opacity: 0.75 }}>— Sin observaciones —</div>
+//           )}
+//         </div>
+
 //         {/* MULTIPLE file input */}
-//         {/* CAMERA (single, capture) */}
 //         <div className="packDetails-ImageDiv" style={{ marginTop: 16 }}>
 //           <label htmlFor="packingImages" className="custom-file-upload">
 //             Elegir archivos
@@ -835,13 +1077,10 @@ export default function PackDetails() {
 //             id="packingImages"
 //             type="file"
 //             accept="image/*"
-//             // accept="image/*"
-//             // capture="environment"
 //             multiple
 //             onChange={handleFilesSelected}
-//             style={{ 
-//               display: "none" 
-//             }}
+//             style={{ display: "none" }}
+//             disabled={actionsDisabled}
 //           />
 //           <span className="file-selected-text">
 //             {evidenceImages.length > 0
@@ -849,6 +1088,7 @@ export default function PackDetails() {
 //               : "Ningún archivo seleccionado"}
 //           </span>
 //         </div>
+
 //         {/* Thumbnails preview */}
 //         {previewUrls.length > 0 && (
 //           <div
@@ -875,16 +1115,31 @@ export default function PackDetails() {
 
 //         {/* Action */}
 //         <div className="packingDetails-ButtonDiv">
+//         <button
+//             type="button"
+//             onClick={handleCancel}
+//             disabled={busy || !claimedByMe}
+//             className="packDetails-Btn"
+//             // style={{
+//             //   marginTop: 8,
+//             //   padding: "10px 14px",
+//             //   borderRadius: 8,
+//             //   background: "#eee",
+//             //   border: "1px solid #ccc",
+//             //   cursor: busy || !claimedByMe ? "not-allowed" : "pointer",
+//             // }}
+//             title={!claimedByMe ? "Toma el pedido para poder cancelarlo" : "Cancelar y liberar pedido"}
+//           >
+//           Cancelar
+//           </button>
 //           <button
 //             className="packDetails-Btn"
 //             onClick={handleMarkAsReady}
-//             disabled={busy || evidenceImages.length === 0 || !packer || packer === "Encargado"}
+//             disabled={actionsDisabled || evidenceImages.length === 0 || !packer || packer === "Encargado"}
 //             title={
-//               !evidenceImages.length
-//                 ? "Selecciona al menos una imagen"
-//                 : !packer || packer === "Encargado"
-//                 ? "Selecciona el encargado"
-//                 : ""
+//               !claimedByMe ? "Toma el pedido para continuar" :
+//               !evidenceImages.length ? "Selecciona al menos una imagen" :
+//               !packer || packer === "Encargado" ? "Selecciona el encargado" : ""
 //             }
 //           >
 //             {busy ? `Subiendo... ${progress || 0}%` : <>Pedido<br />Listo</>}
@@ -917,3 +1172,4 @@ export default function PackDetails() {
 //     </body>
 //   );
 // }
+

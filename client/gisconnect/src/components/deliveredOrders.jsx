@@ -1,3 +1,5 @@
+
+import AdminFooter from "./AdminFooter";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -178,27 +180,19 @@ export default function DeliveredOrders() {
         )}
       </div>
 
-      <div className="footerMenuDiv">
-        <div className="footerHolder">
-          <div className="footerIcon-NameDiv" onClick={goToAdminHome}>
-            <FontAwesomeIcon icon={faHouse} className="footerIcons" />
-            <label className="footerIcon-Name">PRINCIPAL</label>
-          </div>
-          <div className="footerIcon-NameDiv" onClick={goToNewOrders}>
-            <FontAwesomeIcon icon={faCartShopping} className="footerIcons" />
-            <label className="footerIcon-Name">ORDENES</label>
-          </div>
-          <div className="footerIcon-NameDiv" onClick={goToPackageReady}>
-            <FontAwesomeIcon icon={faCheckToSlot} className="footerIcons" />
-            <label className="footerIcon-Name">ENTREGAR</label>
-          </div>
-        </div>
-      </div>
+      <AdminFooter />
     </body>
   );
 }
 
-// // in deliveredOrders.jsx, for those cases where (mongodb) "shippingInfo" is set to "Recoger en Matriz", instead of having "Enviado" followed by the date, can we change only "Enviado" to "Entregado". Here is my current deliveredOrders.jsx, please direct edit
+
+
+
+// ----> LAST FUNCTIONAL NOV28/26 @ 17:45 <----
+
+
+
+
 // import { useState, useEffect, useMemo } from "react";
 // import { useNavigate } from "react-router-dom";
 // import axios from "axios";
@@ -297,6 +291,18 @@ export default function DeliveredOrders() {
 //     return email || "";
 //   };
 
+//   // ✅ NEW: detect “Recoger en Matriz” from string or object form
+//   const isPickupOrder = (order) => {
+//     const si = order?.shippingInfo;
+//     if (typeof si === "string") {
+//       return si.trim().toLowerCase() === "recoger en matriz";
+//     }
+//     if (si && typeof si === "object") {
+//       return si.pickup === true || si.method === "pickup";
+//     }
+//     return false;
+//   };
+
 //   // ---- navigation
 //   const goToAdminHome = () => navigate("/adminHome");
 //   const goToNewOrders = () => navigate("/newOrders");
@@ -336,25 +342,29 @@ export default function DeliveredOrders() {
 //         )}
 
 //         {!loading &&
-//           deliveredOrders.map((order) => (
-//             <div className="existingQuote-Div" key={order._id}>
-//               <div className="quoteAndFile-Div" onClick={() => goToOrderSummary(order._id)}>
-//                 {/* Show actual name from Mongo (fallback to email if not found) */}
-//                 <label className="productDetail-Label">{displayNameFor(order.userEmail)}</label>
+//           deliveredOrders.map((order) => {
+//             const pickup = isPickupOrder(order);
+//             return (
+//               <div className="existingQuote-Div" key={order._id}>
+//                 <div className="quoteAndFile-Div" onClick={() => goToOrderSummary(order._id)}>
+//                   {/* Show actual name from Mongo (fallback to email if not found) */}
+//                   <label className="productDetail-Label">{displayNameFor(order.userEmail)}</label>
 
-//                 <label className="productDetail-Label">
-//                   Pedido: {(order._id || "").slice(-5)}
-//                 </label>
-//                 <br />
-//                 <label className="productDetail-Label">
-//                   Enviado:{" "}
-//                   {order.deliveryDate
-//                     ? new Date(order.deliveryDate).toLocaleDateString("es-MX")
-//                     : "Sin fecha"}
-//                 </label>
+//                   <label className="productDetail-Label">
+//                     Pedido: {(order._id || "").slice(-5)}
+//                   </label>
+//                   <br />
+//                   <label className="productDetail-Label">
+//                     {/* ✅ Only change the leading word */}
+//                     {pickup ? "Entregado" : "Enviado"}:{" "}
+//                     {order.deliveryDate
+//                       ? new Date(order.deliveryDate).toLocaleDateString("es-MX")
+//                       : "Sin fecha"}
+//                   </label>
+//                 </div>
 //               </div>
-//             </div>
-//           ))}
+//             );
+//           })}
 
 //         {!loading && deliveredOrders.length === 0 && (
 //           <p style={{ textAlign: "center", marginTop: "1.5rem" }}>
@@ -382,3 +392,4 @@ export default function DeliveredOrders() {
 //     </body>
 //   );
 // }
+
