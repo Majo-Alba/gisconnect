@@ -1,24 +1,145 @@
 
+// client/gisconnect/src/sw.js  (built by vite-plugin-pwa, strategy: injectManifest)
+import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
+import { getDevice, saveDevice, keyBytes } from './lib/pushStore';
 
-import {precacheAndRoute,cleanupOutdatedCaches} from 'workbox-precaching';
-precacheAndRoute(self.__WB_MANIFEST);cleanupOutdatedCaches();
-self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-const api=import.meta.env.VITE_API_BASE||'http://localhost:4000';
-async function receipt(p,phase){if(!p.id||!p.receipt)return;try{await fetch(`${api}/admin/notifications/receipt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id,receipt:p.receipt,phase}),signal:AbortSignal.timeout(5000)});}catch{}}
-self.addEventListener('push',e=>e.waitUntil((async()=>{
- let p={};try{p=e.data.json();}catch{}
- const tag=p.id||'gis-legacy';
- const received=receipt(p,'received');
- await self.registration.showNotification(p.title||p.notification?.title||'GISConnect',{body:p.body||p.notification?.body||'Nueva actualización',icon:'/icons/icon-192.png',tag,renotify:false,data:{id:p.id,receipt:p.receipt}});
- await Promise.all([received,receipt(p,'displayed')]);
- const clients=await self.clients.matchAll({type:'window'});clients.forEach(c=>c.postMessage({kind:'GIS_NOTIFICATION'}));
-})()));
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{
- const report=receipt(e.notification.data||{},'opened');const url=new URL('/adminNotifications',self.location.origin).href;
- const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});const c=clients.find(c=>new URL(c.url).origin===self.location.origin);
- if(c){await c.focus();await c.navigate(url);}else await self.clients.openWindow(url);await report;
-})());});
+precacheAndRoute(self.__WB_MANIFEST);
+cleanupOutdatedCaches();
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+
+const API = import.meta.env.VITE_API_BASE || 'http://localhost:4000';
+
+async function post(path, body, base) {
+  return fetch(`${base || API}/admin/notifications${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8000) : undefined,
+  });
+}
+
+async function receipt(p, phase) {
+  if (!p?.id || !p?.receipt) return;
+  try { await post('/receipt', { id: p.id, receipt: p.receipt, phase }); } catch { /* best effort */ }
+}
+
+/* --------------------------------- push --------------------------------- */
+// RULE: always show a notification for every push, as fast as possible and before any
+// network work. Safari/iOS revokes the subscription of a PWA that receives pushes
+// without displaying them, and Chrome shows a generic "site updated in background" text.
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let p = {};
+    try { p = event.data ? event.data.json() : {}; } catch {
+      try { p = { body: event.data?.text() }; } catch { p = {}; }
+    }
+
+    const title = p.title || p.notification?.title || 'GISConnect';
+    const options = {
+      body: p.body || p.notification?.body || 'Nueva actualización',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-72.png',
+      tag: p.id || `gis-${Date.now()}`,
+      renotify: true,
+      timestamp: p.ts || Date.now(),
+      vibrate: [200, 100, 200],
+      data: { id: p.id, receipt: p.receipt, url: p.url || '/adminNotifications' },
+    };
+
+    try {
+      await self.registration.showNotification(title, options);
+    } catch {
+      // Some engines reject unknown options; fall back to the bare minimum.
+      await self.registration.showNotification(title, { body: options.body, icon: options.icon, data: options.data });
+    }
+
+    await Promise.allSettled([receipt(p, 'received'), receipt(p, 'displayed')]);
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    clients.forEach((c) => c.postMessage({ kind: 'GIS_NOTIFICATION' }));
+  })());
+});
+
+/* -------------------------- notification click -------------------------- */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const data = event.notification.data || {};
+    const report = receipt(data, 'opened');
+    const url = new URL(data.url || '/adminNotifications', self.location.origin).href;
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const client = clients.find((c) => new URL(c.url).origin === self.location.origin);
+    if (client) {
+      try { await client.focus(); } catch { /* ignore */ }
+      try { await client.navigate(url); } catch { client.postMessage({ kind: 'GIS_NAVIGATE', url }); }
+    } else {
+      await self.clients.openWindow(url);
+    }
+    await report;
+  })());
+});
+
+/* ------------------------ pushsubscriptionchange ------------------------ */
+// Fired (Chrome/Android, Firefox, Edge) when the push service rotates or expires the
+// subscription. Before, nobody handled it: the server kept sending to a dead endpoint
+// until the admin happened to open the app again → "works for some days, then stops".
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    const dev = await getDevice();
+    if (!dev?.deviceSecret || !dev?.installationId || !dev?.publicKey) return;
+
+    let sub = event.newSubscription || null;
+    if (!sub) {
+      try {
+        sub = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: keyBytes(dev.publicKey),
+        });
+      } catch { return; } // the page will repair it on next open
+    }
+
+    try {
+      const r = await post('/refresh', {
+        installationId: dev.installationId,
+        deviceSecret: dev.deviceSecret,
+        subscription: sub.toJSON(),
+      }, dev.api);
+      if (r.ok) {
+        const out = await r.json();
+        await saveDevice({ ...dev, deviceId: out.id, endpoint: sub.endpoint, syncedAt: Date.now() });
+      }
+    } catch { /* the page will retry on next open */ }
+  })());
+});
+
+
+
+
+// ----> LAST FUNCTIONAL DEC03/26 @ 18:29 <----
+
+
+
+
+// import {precacheAndRoute,cleanupOutdatedCaches} from 'workbox-precaching';
+// precacheAndRoute(self.__WB_MANIFEST);cleanupOutdatedCaches();
+// self.addEventListener('install',()=>self.skipWaiting());
+// self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+// const api=import.meta.env.VITE_API_BASE||'http://localhost:4000';
+// async function receipt(p,phase){if(!p.id||!p.receipt)return;try{await fetch(`${api}/admin/notifications/receipt`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id,receipt:p.receipt,phase}),signal:AbortSignal.timeout(5000)});}catch{}}
+// self.addEventListener('push',e=>e.waitUntil((async()=>{
+//  let p={};try{p=e.data.json();}catch{}
+//  const tag=p.id||'gis-legacy';
+//  const received=receipt(p,'received');
+//  await self.registration.showNotification(p.title||p.notification?.title||'GISConnect',{body:p.body||p.notification?.body||'Nueva actualización',icon:'/icons/icon-192.png',tag,renotify:false,data:{id:p.id,receipt:p.receipt}});
+//  await Promise.all([received,receipt(p,'displayed')]);
+//  const clients=await self.clients.matchAll({type:'window'});clients.forEach(c=>c.postMessage({kind:'GIS_NOTIFICATION'}));
+// })()));
+// self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{
+//  const report=receipt(e.notification.data||{},'opened');const url=new URL('/adminNotifications',self.location.origin).href;
+//  const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});const c=clients.find(c=>new URL(c.url).origin===self.location.origin);
+//  if(c){await c.focus();await c.navigate(url);}else await self.clients.openWindow(url);await report;
+// })());});
 
 
 
