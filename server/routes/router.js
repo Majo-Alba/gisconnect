@@ -617,6 +617,26 @@ router.post('/orderDets', require('./customerPrograms').auth, upload.single('pdf
   }
 });
 
+// Restore temporary reservation endpoint. Quantities are derived from the saved order.
+router.post('/inventory/hold', require('./customerPrograms').auth, async (req,res)=>{
+  try {
+    const {orderId}=req.body;
+    if(!mongoose.isValidObjectId(orderId)) return res.status(400).json({error:'Pedido inválido'});
+    const order=await newOrderModel.findById(orderId).select('userEmail items').lean();
+    if(!order) return res.sendStatus(404);
+    if(String(order.userEmail).trim().toLowerCase()!==req.email) return res.sendStatus(403);
+    const lines=(order.items||[]).map(it=>{
+      const m=String(it.presentation||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*([a-z]+)$/i);
+      if(!m || !(Number(it.amount)>0) || !it.product) throw Error('Presentación inválida');
+      return {product:it.product,format:it.format||'',peso:m[1].replace(',','.'),unidad:m[2].toUpperCase(),quantity:Number(it.amount)};
+    });
+    if(!lines.length) return res.status(400).json({error:'Pedido sin productos'});
+    const Hold=require('../models/Hold');
+    const hold=await Hold.findOneAndUpdate({orderId},{$setOnInsert:{orderId,lines,confirmed:false,expiresAt:new Date(Date.now()+120*60000)}},{upsert:true,new:true,runValidators:true});
+    return res.json({ok:true,holdId:hold._id,expiresAt:hold.expiresAt});
+  } catch(err){console.error('inventory hold:',err);return res.status(500).json({error:'No se pudo registrar la reserva'});}
+});
+
 // Update order status (simple)
 // Update order status (simple) + 🔔 notifications
 router.patch("/order/:id/status", async (req, res) => {

@@ -1,4 +1,6 @@
 
+
+
 import "./customerPrograms.css";
 
 import Papa from "papaparse";
@@ -29,7 +31,7 @@ export default function ExpressQuote() {
   const [selectedProduct, setSelectedProduct] = useState("");
   const [format,setFormat]=useState("");
   const humi=selectedProduct.trim().toUpperCase()==="HUMI - GREEN ORG";
-  const matchesFormat=r=>!humi||Boolean(format)&&String(r.Descripcion||r.DESCRIPCION||"").toLowerCase().includes(format.toLowerCase());
+  const matchesFormat=r=>!humi||Boolean(format)&&String(r.PRODUCTOS||r.Descripcion||r.DESCRIPCION||"").toLowerCase().includes(format.toLowerCase());
   const [presentation, setPresentation] = useState("");
   const [amount, setAmount] = useState("");
   const [items, setItems] = useState([]);
@@ -363,7 +365,13 @@ export default function ExpressQuote() {
         const rows = parseCSV(res.data);
         const byName = {};
         rows.forEach((r) => {
-          const prod = normalize(r.NOMBRE_PRODUCTO || "");
+          let prod = normalize(r.NOMBRE_PRODUCTO || "");
+          if (prod === normalize("HUMI - GREEN ORG")) {
+            // LIVE_EXISTENCIAS carries the split in column PRODUCTOS ("ESCAMAS" / "POLVO").
+            const variant = normalize(r.PRODUCTOS || r.Descripcion || r.DESCRIPCION || "").match(/escama|polvo/);
+            if (!variant) return; // a HUMI row without presentation can't be assigned to either format
+            prod += "|" + (variant[0] === "escama" ? "escamas" : "polvo");
+          }
           const ex = n(r.EXISTENCIA ?? r.EXISTENCIAS ?? r.STOCK ?? "0");
           if (!prod || !Number.isFinite(ex)) return;
           byName[prod] = (byName[prod] || 0) + ex;
@@ -496,9 +504,12 @@ export default function ExpressQuote() {
     setPackPresentation(baseRow.PRESENTACION_EMPAQUE || "");
 
     const prodKey = normalize(selectedProduct);
-    const latestStock = humi ? undefined : stockByKey[prodKey];
-    const fallbackStock = n(baseRow.CANTIDAD_EXISTENCIA) ?? 0;
-    setStock(Number.isFinite(latestStock) ? String(latestStock) : String(fallbackStock));
+    const latestStock = stockByKey[humi ? `${prodKey}|${normalize(format)}` : prodKey];
+    const fallbackStock = humi ? null : (n(baseRow.CANTIDAD_EXISTENCIA) ?? 0);
+    if (humi && !Number.isFinite(latestStock)) {
+      console.warn(`[inventario] Sin existencia por presentación para HUMI - GREEN ORG (${format || "sin formato"}). Revisa la columna PRODUCTOS en LIVE_EXISTENCIAS.`);
+    }
+    setStock(Number.isFinite(latestStock) ? String(latestStock) : fallbackStock === null ? "" : String(fallbackStock));
     setTimeout(() => setStockReady(true), 0);
 
     const clientCol = getClientColumnName(user, csvClientData);
@@ -1623,12 +1634,16 @@ export default function ExpressQuote() {
 
 
 
-// ----> LAST FUNCTIONAL NOV29/26 @ 17:50 <----
+
+// ----> LAST FUNCTIONAL DEC04/26 @ 16:50 <----
 
 
 
 
 
+// import "./customerPrograms.css";
+
+// import Papa from "papaparse";
 // // in expressQuote.jsx I made a slight modification to PRODUCTS_CSV_URL: I added colmn "FAMILA_PRODUCTO" to determine which family each product belongs to (Current existing families are: Productos Orgánicos, Microorganismos Benéficos, Microbiología Agrícola, Control Biológico de Nemátodos, Control Biológico de Enfermedades, Control Biológico de Plagas, Reguladores de Crecimiento, Auxinas, Brassinoesteroides, Citocininas, Giberelinas, Otras Materias Primas). Now, I would like for the products to be displayed in the dropdown "Encuentra tu producto" respecting the family. So, In the dropdown list, place family name first, followed by all products belonging to that family, arranged in alphabetical order. As for the arrangement of the families themselves, please use the order in which the appear on the google sheets database   
 // import { useState, useEffect } from "react";
 // import { Link, useNavigate } from "react-router-dom";
@@ -1654,6 +1669,9 @@ export default function ExpressQuote() {
 //   const navigate = useNavigate();
 
 //   const [selectedProduct, setSelectedProduct] = useState("");
+//   const [format,setFormat]=useState("");
+//   const humi=selectedProduct.trim().toUpperCase()==="HUMI - GREEN ORG";
+//   const matchesFormat=r=>!humi||Boolean(format)&&String(r.Descripcion||r.DESCRIPCION||"").toLowerCase().includes(format.toLowerCase());
 //   const [presentation, setPresentation] = useState("");
 //   const [amount, setAmount] = useState("");
 //   const [items, setItems] = useState([]);
@@ -2032,16 +2050,7 @@ export default function ExpressQuote() {
 //       .catch((err) => console.error("Error fetching CSV:", err));
 //   }
 
-//   function parseCSV(csvText) {
-//     const rows = csvText.split(/\r\n/).filter(Boolean);
-//     const headers = rows[0].split(",").map((h) => h.trim());
-//     return rows.slice(1).map((line) => {
-//       const cols = line.split(",");
-//       const obj = {};
-//       headers.forEach((h, i) => (obj[h] = (cols[i] || "").trim()));
-//       return obj;
-//     });
-//   }
+//   function parseCSV(csvText) { return Papa.parse(csvText,{header:true,skipEmptyLines:true,transformHeader:h=>h.trim(),transform:v=>v.trim()}).data; }
 
 //   // (pricing logic uses CSVs — unchanged except unrelated client address removal)
 //   const toClientHeader = (name) => {
@@ -2110,7 +2119,7 @@ export default function ExpressQuote() {
 
 //     const baseRow = csvData.find(
 //       (r) =>
-//         r.NOMBRE_PRODUCTO === selectedProduct &&
+//         String(r.NOMBRE_PRODUCTO || "").trim() === selectedProduct && matchesFormat(r) &&
 //         (r.PESO_PRODUCTO + r.UNIDAD_MEDICION) === presentation
 //     );
 
@@ -2129,7 +2138,7 @@ export default function ExpressQuote() {
 //     setPackPresentation(baseRow.PRESENTACION_EMPAQUE || "");
 
 //     const prodKey = normalize(selectedProduct);
-//     const latestStock = stockByKey[prodKey];
+//     const latestStock = humi ? undefined : stockByKey[prodKey];
 //     const fallbackStock = n(baseRow.CANTIDAD_EXISTENCIA) ?? 0;
 //     setStock(Number.isFinite(latestStock) ? String(latestStock) : String(fallbackStock));
 //     setTimeout(() => setStockReady(true), 0);
@@ -2259,7 +2268,7 @@ export default function ExpressQuote() {
 //     setPrice(String(resolvedPrice));
 //     setPriceCurrency(resolvedCurrency);
 //     setSpecialApplied(applied);
-//   }, [selectedProduct, presentation, csvData, specialPrices, csvClientData, user, stockByKey]);
+//   }, [selectedProduct, format, presentation, csvData, specialPrices, csvClientData, user, stockByKey]);
 
 //   console.log(csvClientData)
 
@@ -2293,7 +2302,7 @@ export default function ExpressQuote() {
 //   // END MAY11
 
 //   const presentationOptions = csvData
-//     .filter((r) => r.NOMBRE_PRODUCTO === selectedProduct)
+//     .filter((r) => String(r.NOMBRE_PRODUCTO || "").trim() === selectedProduct && matchesFormat(r))
 //     .map((r) => (r.PESO_PRODUCTO || "") + (r.UNIDAD_MEDICION || ""));
 
 //   const qty = asQty(amount);
@@ -2309,7 +2318,7 @@ export default function ExpressQuote() {
 //   const handleAddItem = () => {
 //     const baseRow = csvData.find(
 //       (r) =>
-//         r.NOMBRE_PRODUCTO === selectedProduct &&
+//         String(r.NOMBRE_PRODUCTO || "").trim() === selectedProduct && matchesFormat(r) &&
 //         (r.PESO_PRODUCTO + r.UNIDAD_MEDICION) === presentation
 //     );
 //     if (!baseRow) return;
@@ -2340,8 +2349,9 @@ export default function ExpressQuote() {
 //       ...prev,
 //       {
 //         product: selectedProduct,
+//         format: humi?format:"",
 //         presentation,
-//         packPresentation,
+//         packPresentation: humi ? `${packPresentation} — ${format}` : packPresentation,
 //         amount: qty,
 //         price: unitPrice,
 //         currency: cur,
@@ -2922,6 +2932,7 @@ export default function ExpressQuote() {
 //               value={selectedProduct}
 //               onChange={(e) => {
 //                 setSelectedProduct(e.target.value);
+//                 setFormat("");
 //                 setPresentation("");
 //                 setAmount("");
 //                 setStock("");
@@ -2950,6 +2961,7 @@ export default function ExpressQuote() {
 //             {/* MODIF MAY11 */}
 //           </div>
 
+//           {humi && <fieldset className="gis-format"><legend>Formato del producto</legend><div className="gis-format-options">{['Escamas','Polvo'].map(f => <button type="button" key={f} className={format===f?'selected':''} aria-pressed={format===f} onClick={()=>{setFormat(f);setPresentation('');}} >{f}</button>)}</div></fieldset>}
 //           <div>
 //             <label className="newUserData-Label">Presentación</label>
 //             <select
@@ -2965,7 +2977,7 @@ export default function ExpressQuote() {
 //               <option value="">Selecciona presentación</option>
 //               {[...new Set(presentationOptions)].map((pres, idx) => (
 //                 <option key={idx} value={pres}>
-//                   {pres}
+//                   {pres.replace(/(\d)(?=[a-zA-Zµ])/g, "$1 ")}
 //                 </option>
 //               ))}
 //             </select>
@@ -3245,6 +3257,8 @@ export default function ExpressQuote() {
 //     </body>
 //   );
 // }
+
+
 
 
 
