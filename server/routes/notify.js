@@ -1,4 +1,5 @@
 
+
 // server/routes/notify.js
 // Durable push queue: every notification is stored as a NotificationEvent with one
 // "delivery" per registered device; a worker sends them, retries transient failures
@@ -22,6 +23,30 @@ const CONCURRENCY = 8; // parallel sends (one slow endpoint no longer blocks eve
 const EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const ACTIVE_STATES = ["CREATED", "RETRY", "DISPATCHED"];
+const DELIVER_TIMEOUT_MS = 45 * 1000; // hard cap per delivery (DB + push service)
+const DRAIN_STUCK_MS = 3 * 60 * 1000; // a drain running longer than this is considered hung
+
+// Worker health, exposed at GET /admin/notifications/health
+const stats = {
+  startedAt: null,
+  lastDrainStartedAt: null,
+  lastDrainFinishedAt: null,
+  lastAcceptedAt: null,
+  lastFailure: null, // { at, email, error }
+  drains: 0,
+  accepted: 0,
+  failed: 0,
+  watchdogResets: 0,
+  lastError: null,
+};
+
+function withTimeout(promise, ms, label) {
+  let t;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { t = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms); }),
+  ]).finally(() => clearTimeout(t));
+}
 
 async function enqueue({ stage, title, body, recipients, key, test = false, device, orderId, url }) {
   const now = new Date();
@@ -126,6 +151,7 @@ async function deliver({ ev, d, lease }) {
   try {
     await sendWebPush(sub.subscription, payload, { TTL, topic, urgency: "high" });
     await setDelivery(ev, d, lease, { state: "ACCEPTED", acceptedAt: new Date(), error: null });
+    stats.accepted++; stats.lastAcceptedAt = new Date();
     await Sub.updateOne({ _id: sub._id }, { $set: { lastSuccessAt: new Date(), failCount: 0 } });
   } catch (e) {
     const code = Number(e.statusCode) || 0;
@@ -153,6 +179,7 @@ async function deliver({ ev, d, lease }) {
       error,
       nextAt: new Date(Date.now() + Math.max(backoff, retryAfter)),
     });
+    if (state === "FAILED") { stats.failed++; stats.lastFailure = { at: new Date(), email: d.email, error }; }
     console.warn(`[push] ${state} ${d.email} attempt=${d.attempts} code=${error} ${detail}`);
   }
 }
@@ -162,7 +189,8 @@ async function runPool(items, limit, fn) {
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (i < items.length) {
       const item = items[i++];
-      try { await fn(item); } catch (e) { console.error("[push] deliver error:", e.message); }
+      // A hung DB call or push request must never freeze the whole worker.
+      try { await withTimeout(fn(item), DELIVER_TIMEOUT_MS, "deliver"); } catch (e) { console.error("[push] deliver error:", e.message); stats.lastError = e.message; }
     }
   });
   await Promise.all(workers);
@@ -171,8 +199,18 @@ async function runPool(items, limit, fn) {
 let running = false;
 let again = false;
 async function drain() {
-  if (running) { again = true; return; }
+  if (running) {
+    // Watchdog: before, a drain that never finished left `running` = true forever and
+    // silently stopped ALL push notifications until the server restarted.
+    if (Date.now() - +stats.lastDrainStartedAt > DRAIN_STUCK_MS) {
+      stats.watchdogResets++;
+      console.error(`[push] ⚠️ worker drain stuck since ${stats.lastDrainStartedAt?.toISOString()} — resetting`);
+      running = false;
+    } else { again = true; return; }
+  }
   running = true;
+  const myRun = (stats.drains += 1);
+  stats.lastDrainStartedAt = new Date();
   try {
     do {
       again = false;
@@ -195,20 +233,250 @@ async function drain() {
     } while (again);
   } catch (e) {
     console.error("[push worker]", e.message);
+    stats.lastError = e.message;
   } finally {
-    running = false;
+    // Only clear the flag if a newer run hasn't taken over after a watchdog reset.
+    if (stats.drains === myRun) { running = false; stats.lastDrainFinishedAt = new Date(); }
   }
 }
 
 function kick() { setImmediate(() => void drain()); }
 
 function startWorker() {
+  stats.startedAt = new Date();
   const timer = setInterval(drain, 5000);
   timer.unref();
   void drain();
 }
 
-module.exports = { notifyStage, enqueue, startWorker, kick };
+function workerStats() {
+  return { ...stats, running, now: new Date() };
+}
+
+module.exports = { notifyStage, enqueue, startWorker, kick, workerStats };
+
+
+
+
+
+// ---> LAST FUNCTIONAL DEC23/26 @ 07:14 <----
+
+
+
+
+
+// // server/routes/notify.js
+// // Durable push queue: every notification is stored as a NotificationEvent with one
+// // "delivery" per registered device; a worker sends them, retries transient failures
+// // and records receipts. The in-app inbox reads the same events, so nothing is lost
+// // even when a push can't be delivered.
+// const crypto = require("crypto");
+// const Event = require("../models/NotificationEvent");
+// const Sub = require("../models/WebPushSubscription");
+// const { sendWebPush } = require("../notifications/webpush");
+// const { recipientsForStage } = require("../notifications/roles");
+
+// const hash = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
+
+// // How long a push stays deliverable. Short TTLs (1–4 h before) meant phones that were
+// // off, in Doze, or without signal for a while simply never got the notification.
+// const TTL_SECONDS = { TEST: 5 * 60, DEFAULT: 24 * 60 * 60 };
+// const MAX_ATTEMPTS = 5;
+// const LEASE_MS = 60 * 1000; // if a send crashes mid-flight it is retried after this
+// const BATCH = 25; // deliveries claimed per worker cycle
+// const CONCURRENCY = 8; // parallel sends (one slow endpoint no longer blocks everyone)
+// const EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+// const ACTIVE_STATES = ["CREATED", "RETRY", "DISPATCHED"];
+
+// async function enqueue({ stage, title, body, recipients, key, test = false, device, orderId, url }) {
+//   const now = new Date();
+//   const ttl = test ? TTL_SECONDS.TEST : TTL_SECONDS.DEFAULT;
+//   const subs = await Sub.find({
+//     email: { $in: recipients },
+//     unified: true,
+//     active: { $ne: false },
+//     ...(device ? { _id: device } : {}),
+//   }).lean();
+
+//   const deliveries = subs.map((s) => ({
+//     device: String(s._id),
+//     email: s.email,
+//     receipt: crypto.randomBytes(32).toString("hex"),
+//     state: "CREATED",
+//     attempts: 0,
+//     nextAt: now,
+//   }));
+
+//   let ev;
+//   try {
+//     ev = await Event.create({
+//       key, stage, orderId, title, body, url: url || "/adminNotifications",
+//       recipients, readBy: [], createdAt: now,
+//       expiresAt: new Date(+now + EVENT_RETENTION_MS),
+//       pushUntil: new Date(+now + ttl * 1000),
+//       test, deliveries,
+//     });
+//   } catch (e) {
+//     if (e.code === 11000) return Event.findOne({ key });
+//     throw e;
+//   }
+
+//   const withoutDevice = recipients.filter((r) => !subs.some((s) => s.email === r));
+//   console.log(
+//     `[push] queued ${stage} → ${deliveries.length} device(s)` +
+//       (withoutDevice.length ? ` · no active device: ${withoutDevice.join(", ")}` : "")
+//   );
+
+//   kick(); // send right away instead of waiting for the next timer tick
+//   return ev;
+// }
+
+// async function notifyStage(stage, title, body, data = {}) {
+//   const recipients = recipientsForStage(stage);
+//   if (!recipients.length) return;
+//   // Short dedup window avoids duplicate triggers without suppressing later legitimate transitions.
+//   const key = hash(JSON.stringify([stage, data.orderId || crypto.randomUUID(), Math.floor(Date.now() / 60000)]));
+//   return enqueue({ stage, title, body, recipients, key, orderId: data.orderId ? String(data.orderId) : undefined });
+// }
+
+// /* ------------------------------- Worker -------------------------------- */
+
+// async function claimOne(now) {
+//   const lease = crypto.randomUUID();
+//   const ev = await Event.findOneAndUpdate(
+//     {
+//       pushUntil: { $gt: now },
+//       deliveries: { $elemMatch: { state: { $in: ACTIVE_STATES }, nextAt: { $lte: now }, attempts: { $lt: MAX_ATTEMPTS } } },
+//     },
+//     {
+//       $set: {
+//         "deliveries.$.state": "DISPATCHED",
+//         "deliveries.$.lease": lease,
+//         "deliveries.$.nextAt": new Date(+now + LEASE_MS),
+//       },
+//       $inc: { "deliveries.$.attempts": 1 },
+//     },
+//     { new: true, sort: { createdAt: 1 } }
+//   ).lean();
+//   if (!ev) return null;
+//   const d = ev.deliveries.find((x) => x.lease === lease);
+//   return d ? { ev, d, lease } : null;
+// }
+
+// function setDelivery(ev, d, lease, fields) {
+//   const $set = {};
+//   for (const [k, v] of Object.entries(fields)) $set["deliveries.$." + k] = v;
+//   return Event.updateOne({ _id: ev._id, deliveries: { $elemMatch: { receipt: d.receipt, lease } } }, { $set });
+// }
+
+// async function deliver({ ev, d, lease }) {
+//   const sub = await Sub.findOne({ _id: d.device, email: d.email, unified: true }).lean();
+//   if (!sub) return setDelivery(ev, d, lease, { state: "FAILED", error: "DEVICE_MISSING" });
+//   if (sub.active === false) return setDelivery(ev, d, lease, { state: "FAILED", error: "DEVICE_INACTIVE" });
+
+//   const TTL = Math.floor((+ev.pushUntil - Date.now()) / 1000);
+//   if (TTL <= 0) return setDelivery(ev, d, lease, { state: "FAILED", error: "EXPIRED" });
+
+//   const payload = {
+//     id: String(ev._id),
+//     title: ev.title,
+//     body: ev.body,
+//     receipt: d.receipt,
+//     url: ev.url || "/adminNotifications",
+//     ts: +ev.createdAt,
+//   };
+//   // Collapse per order (or per event when there is no order).
+//   const topic = hash(ev.orderId ? "order:" + ev.orderId : String(ev._id)).slice(0, 32);
+
+//   try {
+//     await sendWebPush(sub.subscription, payload, { TTL, topic, urgency: "high" });
+//     await setDelivery(ev, d, lease, { state: "ACCEPTED", acceptedAt: new Date(), error: null });
+//     await Sub.updateOne({ _id: sub._id }, { $set: { lastSuccessAt: new Date(), failCount: 0 } });
+//   } catch (e) {
+//     const code = Number(e.statusCode) || 0;
+//     const detail = String(e.body || e.message || "").slice(0, 200);
+//     let state = "FAILED";
+//     let error = String(code || "NETWORK");
+
+//     if (code === 404 || code === 410) {
+//       // Subscription expired/unsubscribed on the push service. Keep the device record so
+//       // it can self-heal (pushsubscriptionchange / next app open) with its device secret.
+//       await Sub.markInactive(sub._id, sub.subscription.endpoint, "GONE");
+//       error = "GONE";
+//     } else if (code === 401 || code === 403) {
+//       // VAPID key mismatch / bad JWT (e.g. keys rotated). The client must resubscribe.
+//       await Sub.markInactive(sub._id, sub.subscription.endpoint, "AUTH");
+//       error = "AUTH";
+//     } else if (!code || code === 429 || code >= 500) {
+//       if (d.attempts < MAX_ATTEMPTS) state = "RETRY";
+//     }
+
+//     const retryAfter = Number(e.headers?.["retry-after"]) * 1000 || 0;
+//     const backoff = Math.min(15000 * 2 ** (d.attempts - 1), 15 * 60 * 1000);
+//     await setDelivery(ev, d, lease, {
+//       state,
+//       error,
+//       nextAt: new Date(Date.now() + Math.max(backoff, retryAfter)),
+//     });
+//     console.warn(`[push] ${state} ${d.email} attempt=${d.attempts} code=${error} ${detail}`);
+//   }
+// }
+
+// async function runPool(items, limit, fn) {
+//   let i = 0;
+//   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+//     while (i < items.length) {
+//       const item = items[i++];
+//       try { await fn(item); } catch (e) { console.error("[push] deliver error:", e.message); }
+//     }
+//   });
+//   await Promise.all(workers);
+// }
+
+// let running = false;
+// let again = false;
+// async function drain() {
+//   if (running) { again = true; return; }
+//   running = true;
+//   try {
+//     do {
+//       again = false;
+//       const now = new Date();
+//       // Expire whatever could not be delivered in time.
+//       await Event.updateMany(
+//         { pushUntil: { $lte: now }, "deliveries.state": { $in: ACTIVE_STATES } },
+//         { $set: { "deliveries.$[d].state": "FAILED", "deliveries.$[d].error": "EXPIRED" } },
+//         { arrayFilters: [{ "d.state": { $in: ACTIVE_STATES } }] }
+//       );
+//       const jobs = [];
+//       for (let n = 0; n < BATCH; n++) {
+//         const job = await claimOne(now);
+//         if (!job) break;
+//         jobs.push(job);
+//       }
+//       if (!jobs.length) break;
+//       await runPool(jobs, CONCURRENCY, deliver);
+//       if (jobs.length === BATCH) again = true; // more work waiting
+//     } while (again);
+//   } catch (e) {
+//     console.error("[push worker]", e.message);
+//   } finally {
+//     running = false;
+//   }
+// }
+
+// function kick() { setImmediate(() => void drain()); }
+
+// function startWorker() {
+//   const timer = setInterval(drain, 5000);
+//   timer.unref();
+//   void drain();
+// }
+
+// module.exports = { notifyStage, enqueue, startWorker, kick };
+
+
 
 
 
